@@ -137,6 +137,19 @@ public static class RefactoringKinds
     public const string AddFactoryMethod = "refactor.rewrite.addFactoryMethod";
 
     /// <summary>
+    /// Declare As Class: a local variable declared <c>Object</c> or <c>Variant</c> that the code only ever <c>Set</c>s to objects of one class is declared as
+    /// that class (<strong>RD-VBAL §2.4.4</strong>), written with the name of its library: <c>Dim d As Scripting.Dictionary</c>. On a <c>CreateObject</c>
+    /// call of a class of a library the project references (<c>RDC00311</c>), the call is also written as <c>New</c>. The range it is asked for is on the
+    /// variable's declaration, or on the call.
+    /// </summary>
+    /// <remarks>
+    /// The members the code uses on the variable are then bound when the code is compiled rather than when it runs, so the action is offered only when the
+    /// class has each of them, every <c>Set</c> of the variable gives an object of the class or <c>Nothing</c>, and, for a <c>Variant</c>, no other statement
+    /// writes it and no read can find its initial <c>Empty</c>. It asks nothing: the action has its edit, or says why it is not offered.
+    /// </remarks>
+    public const string DeclareAsClass = "refactor.rewrite.declareAsClass";
+
+    /// <summary>
     /// Remove Parameter: a parameter of a procedure is removed from its declaration, and its argument from every call that passes it, by position or by
     /// name (<strong>MS-VBAL §5.3.1.5</strong>, <strong>§5.6.13.1</strong>). The accessors of a property lose it together, and so do the member of a class
     /// that other classes implement and the procedures that implement it. The range it is asked for is on the parameter.
