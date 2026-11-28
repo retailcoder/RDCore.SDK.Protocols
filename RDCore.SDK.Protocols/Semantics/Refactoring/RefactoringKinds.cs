@@ -124,6 +124,19 @@ public static class RefactoringKinds
     public const string ImplementInterface = "refactor.rewrite.implementInterface";
 
     /// <summary>
+    /// Add Factory Method: a class module that has a default instance (<c>VB_PredeclaredId</c>, <strong>MS-VBAL §5.2.4.1.2</strong>) and no member named
+    /// <c>Create</c> gets a <c>Public Function Create</c> that creates a new object of the class, sets each of its <c>Public</c> writable properties from a
+    /// <c>ByVal</c> parameter of the property's type, named after the property with <c>Value</c> after it (<c>RepositoryValue</c>), and returns it. The
+    /// range it is asked for is on the class's <c>VB_PredeclaredId</c> or <c>VB_Name</c> attribute.
+    /// </summary>
+    /// <remarks>
+    /// The function returns the interface the class implements when it implements exactly one, and the class otherwise. It sets nothing on <c>Me</c> or on a
+    /// variable of the module: it runs on the default instance, whose state every use of the default instance shares. It only adds code and asks nothing:
+    /// the action has its edit.
+    /// </remarks>
+    public const string AddFactoryMethod = "refactor.rewrite.addFactoryMethod";
+
+    /// <summary>
     /// Remove Parameter: a parameter of a procedure is removed from its declaration, and its argument from every call that passes it, by position or by
     /// name (<strong>MS-VBAL §5.3.1.5</strong>, <strong>§5.6.13.1</strong>). The accessors of a property lose it together, and so do the member of a class
     /// that other classes implement and the procedures that implement it. The range it is asked for is on the parameter.

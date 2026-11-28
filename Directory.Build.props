@@ -2,7 +2,10 @@
 
   <PropertyGroup>
     <!-- the single version source of this repository: its package and assemblies; a release tag must equal v<VersionPrefix>[-suffix], the suffix passed as -p:VersionSuffix. -->
-    <VersionPrefix>0.2.2</VersionPrefix>
+    <VersionPrefix>0.2.3</VersionPrefix>
+    <!-- every project builds without a warning: a warning is an error, the package's and the tests' alike. The audit's advisories outside CI are the
+         exception below (WarningsNotAsErrors). -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <!-- what the package of this repository says about itself on nuget.org. -->

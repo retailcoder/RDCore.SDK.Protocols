@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -247,6 +248,7 @@ public sealed class ExtensionPackageTests
     // a zip made on Windows records no Unix mode.
     [TestMethod]
     [OSCondition(OperatingSystems.Linux | OperatingSystems.OSX)]
+    [UnsupportedOSPlatform("windows")]
     public void AnInstalledExtensionsExecutable_IsExecutable()
     {
         ExtensionPackage.Install(Zip(new()), Target());
