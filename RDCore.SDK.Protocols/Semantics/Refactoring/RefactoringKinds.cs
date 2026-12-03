@@ -150,6 +150,19 @@ public static class RefactoringKinds
     public const string DeclareAsClass = "refactor.rewrite.declareAsClass";
 
     /// <summary>
+    /// Generate From Use: what a compile error says the code uses and nothing declares is written from the way the code uses it
+    /// (<strong>RD-VBAL §2.4.4.6</strong>). A variable that is not defined is declared with a <c>Dim</c> of its inferred type; a <c>Sub</c> or a
+    /// <c>Function</c> that is not defined is written in the calling module, its parameters from the arguments and its return type from the use of its
+    /// result; a member a class of the project does not have is written in that class's module, as a <c>Sub</c>, a <c>Function</c> or property
+    /// accessors. The range it is asked for is on the name the compile error is raised on.
+    /// </summary>
+    /// <remarks>
+    /// It asks nothing: the action has its edit, or says why it is not offered. A member whose class is not known, or is not one of the project's, is not
+    /// generated.
+    /// </remarks>
+    public const string GenerateFromUse = "refactor.rewrite.generateFromUse";
+
+    /// <summary>
     /// Remove Parameter: a parameter of a procedure is removed from its declaration, and its argument from every call that passes it, by position or by
     /// name (<strong>MS-VBAL §5.3.1.5</strong>, <strong>§5.6.13.1</strong>). The accessors of a property lose it together, and so do the member of a class
     /// that other classes implement and the procedures that implement it. The range it is asked for is on the parameter.
