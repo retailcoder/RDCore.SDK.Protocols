@@ -109,7 +109,11 @@ public record class DebugBreakpointsResult
 /// Why the breakpoint's condition was refused - it is not an expression - or <see langword="null"/> when it has none or it was accepted. A breakpoint whose condition is
 /// refused is not waited at: a client is to tell the person why, and drop it.
 /// </param>
-public record class DebugBreakpoint(int Line, bool Verified, string? ConditionError = null);
+/// <param name="Message">
+/// A message about the state of the breakpoint, shown to the person, as a DAP breakpoint's <c>message</c> is: why the line was not verified, when the host
+/// says why. <see langword="null"/> when it says nothing, as for a line no statement begins on, or for a breakpoint that was verified.
+/// </param>
+public record class DebugBreakpoint(int Line, bool Verified, string? ConditionError = null, string? Message = null);
 
 /// <summary>
 /// The call stack of a program that waits.

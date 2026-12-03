@@ -16,7 +16,7 @@ namespace RDCore.SDK.Workspace;
 /// <c>.bas</c>.
 /// <para>
 /// A document module's export (a <c>.doccls</c>) carries no header: what makes a module one is the
-/// project's word for it, which <see cref="ProjectModuleKinds.Of(DocClassType?, string?)"/> reads before this.
+/// project's word for it, which <see cref="ProjectModuleKinds.Of(DocClassType?, string?, string?)"/> reads before this.
 /// </para>
 /// </remarks>
 public static partial class ModuleHeader
@@ -49,29 +49,26 @@ public static partial class ModuleHeader
     }
 
     /// <summary>
-    /// Where the first <c>Attribute VB_Name</c> line of <paramref name="source"/> writes the module's name: the range between its quotes.
+    /// Where the <c>Attribute VB_Name</c> line that names the module (<see cref="ModuleName.FromSource"/>) writes its name: the range between its quotes.
     /// </summary>
     /// <remarks>
-    /// Lines are the text's, split at each line feed; a carriage return before one is part of its line. The range is zero-based, on one line. The
-    /// name is the file's own module's: an <c>Attribute VB_Name</c> line inside a block of the file (<see cref="FileBlocks"/>) is not it.
+    /// Lines are the text's as a client of the protocol counts them: a carriage return and a line feed, a line feed, and a carriage return each end
+    /// one. The range is zero-based, on one line, and covers the name as written, a doubled quote included. A line that does not name the module is
+    /// not it: a line inside a block of the file (<see cref="FileBlocks"/>), or one with more than the attribute on it, such as a comment.
     /// </remarks>
     /// <param name="source">The module file's text, or <c>null</c> when it could not be read.</param>
-    /// <returns>The name's range, which is empty for <c>Attribute VB_Name = ""</c>; or <c>null</c> when no line of the file's own module is an
-    /// <c>Attribute VB_Name</c> line.</returns>
+    /// <returns>The name's range, which is empty for <c>Attribute VB_Name = ""</c>; or <c>null</c> when no line names the module, which is then named by
+    /// its file.</returns>
     public static SourceRange? NameRangeOf(string? source)
     {
-        var lines = LinesOf(source);
-        var blocks = FileBlocks.Find(source);
-        for (int line = 0, start = 0; line < lines.Length; start += lines[line].Length + 1, line++)
+        if (string.IsNullOrEmpty(source) || ModuleName.NameOf(source) is not { } name)
         {
-            if (VBNameLine().Match(lines[line]) is { Success: true } match && !FileBlocks.Holds(blocks, source!, start))
-            {
-                var name = match.Groups["name"];
-                return new SourceRange(line, name.Index, line, name.Index + name.Length);
-            }
+            return null;
         }
 
-        return null;
+        var line = FileBlocks.LineOf(source, name.Index);
+        var character = name.Index - (source.LastIndexOfAny(['\r', '\n'], name.Index - 1) + 1);
+        return new SourceRange(line, character, line, character + name.Length);
     }
 
     /// <summary>
@@ -210,7 +207,7 @@ public static partial class ModuleHeader
             : @class;
     }
 
-    private static string[] LinesOf(string? source) => string.IsNullOrEmpty(source) ? [] : source.Split('\n');
+    private static string[] LinesOf(string? source) => string.IsNullOrEmpty(source) ? [] : [.. FileBlocks.Lines(source)];
 
     // a line that opens a block of the header: BEGIN, or Begin and what it describes; BeginProperty opens a property group inside a block
     private static bool IsBegin(string line)
@@ -219,14 +216,11 @@ public static partial class ModuleHeader
         return trimmed.StartsWith("Begin", StringComparison.OrdinalIgnoreCase) && (trimmed.Length == 5 || char.IsWhiteSpace(trimmed[5]));
     }
 
-    [GeneratedRegex(@"^\s*Attribute\s+VB_Name\s*=\s*""(?<name>[^""]*)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex VBNameLine();
-
     // the `VERSION <n>[.<n>][ CLASS]` line VBA writes as the first physical line of a class or
-    // designer module, on its own line. `\r?` so a CRLF ending does not defeat the end anchor; the
-    // strict shape (digits and an optional CLASS keyword only) keeps a stray comment from matching.
-    [GeneratedRegex(@"^[ \t]*VERSION[ \t]+[0-9]+(?:\.[0-9]+)?(?:[ \t]+CLASS)?[ \t]*\r?$",
-        RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // designer module, on its own line: a line starts at the text's start or after a CR or LF, and ends before one or at the text's end, so CR LF, LF
+    // and CR alone each end it; the strict shape (digits and an optional CLASS keyword only) keeps a stray comment from matching.
+    [GeneratedRegex(@"(?<![^\r\n])[ \t]*VERSION[ \t]+[0-9]+(?:\.[0-9]+)?(?:[ \t]+CLASS)?[ \t]*(?=[\r\n]|\z)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VersionHeader();
 
     // a designer module's VERSION line (VERSION 5.00), alone on the first line of its text that is not blank

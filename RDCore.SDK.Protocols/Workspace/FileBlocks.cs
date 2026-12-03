@@ -251,7 +251,7 @@ public static partial class FileBlocks
     }
 
     // the zero-based line of a position of the source, as Lines counts them: CR LF, LF and CR each end one.
-    private static int LineOf(string source, int index)
+    internal static int LineOf(string source, int index)
     {
         var line = 0;
         for (var at = 0; at < index; at++)
@@ -267,8 +267,9 @@ public static partial class FileBlocks
 
     private static bool Continues(string line) => line.TrimEnd().EndsWith(" _", StringComparison.Ordinal) || line.TrimEnd() == "_";
 
-    // the source's lines, each without its line ending: CR LF, LF and CR each end one.
-    private static List<string> Lines(string source)
+    // the source's lines, each without its line ending: CR LF, LF and CR each end one, as a client of the protocol counts them (LSP's lines), and as
+    // what reads a module's header splits it (ModuleHeader).
+    internal static List<string> Lines(string source)
     {
         var lines = new List<string>();
         var start = 0;

@@ -52,7 +52,12 @@ public sealed class ModuleHeaderTests
     [DataRow("Attribute VB_Name = \"\"\r\n", 0, 21, 21, DisplayName = "an empty name")]
     [DataRow("Class Logger\r\nAttribute VB_Name = \"Other\"\r\nEnd Class\r\nAttribute VB_Name = \"Backup\"\r\n", 3, 21, 27,
         DisplayName = "the file's own, after a block that writes one")]
-    public void NameRangeOf_IsBetweenTheQuotesOfTheFirstVBNameLine(string source, int line, int start, int end)
+    [DataRow("Attribute VB_Name = \"A\"\"B\"\r\n", 0, 21, 25, DisplayName = "a doubled quote, as written")]
+    [DataRow("Attribute VB_Name = \"X\" 'note\r\nAttribute VB_Name = \"Y\"\r\n", 1, 21, 22,
+        DisplayName = "the line that names the module, after one with a comment")]
+    [DataRow("VERSION 1.0 CLASS\rBEGIN\r\n  MultiUse = -1  'True\rEND\nAttribute VB_Name = \"Mixed\"\r\n", 4, 21, 26,
+        DisplayName = "lines a carriage return, a line feed or both end, as a client counts them")]
+    public void NameRangeOf_IsBetweenTheQuotesOfTheLineThatNamesTheModule(string source, int line, int start, int end)
         => Assert.AreEqual(new SourceRange(line, start, line, end), ModuleHeader.NameRangeOf(source));
 
     [TestMethod]
@@ -60,8 +65,22 @@ public sealed class ModuleHeaderTests
     [DataRow("Option Explicit\r\nPublic X As Long\r\n", DisplayName = "no VB_Name line")]
     [DataRow("' Attribute VB_Name = \"Commented\"\r\n", DisplayName = "a comment that writes one")]
     [DataRow("Attribute VB_Description = \"VB_Name\"\r\n", DisplayName = "another attribute")]
-    public void NameRangeOf_IsNull_WithoutAVBNameLine(string? source)
+    [DataRow("Attribute VB_Name = \"X\" 'note\r\n", DisplayName = "a line with a comment after the name, which names no module")]
+    public void NameRangeOf_IsNull_WhenNoLineNamesTheModule(string? source)
         => Assert.IsNull(ModuleHeader.NameRangeOf(source));
+
+    // the range is where the module's name is written: the name the platform reads there, a doubled quote unescaped.
+    [TestMethod]
+    [DataRow("Attribute VB_Name = \"A\"\"B\"\r\n", DisplayName = "a doubled quote")]
+    [DataRow("Attribute VB_Name = \"X\" 'note\r\nAttribute VB_Name = \"Y\"\r\n", DisplayName = "after a line with a comment")]
+    [DataRow("Class Logger\r\nAttribute VB_Name = \"Other\"\r\nEnd Class\r\nAttribute VB_Name = \"Backup\"\r\n", DisplayName = "after a block")]
+    public void NameRangeOf_IsWhereTheModulesNameIsWritten(string source)
+    {
+        var range = ModuleHeader.NameRangeOf(source)!.Value;
+        var written = source.Split('\n')[range.Start.Line][range.Start.Character..range.End.Character];
+
+        Assert.AreEqual(ModuleName.FromSource(source), written.Replace("\"\"", "\""));
+    }
 
     [TestMethod]
     [DataRow("Option Explicit\r\nPublic Sub Go()\r\nEnd Sub\r\n", 0, DisplayName = "no header: its first line")]
@@ -112,6 +131,8 @@ public sealed class ModuleHeaderTests
     [DataRow("VERSION 5.00\r\nBegin VB.Form Broken\r\n   Caption = \"Broken\"\r\nAttribute VB_Name = \"Broken\"\r\n", null,
         DisplayName = "a block never closed")]
     [DataRow("VERSION 5.00\r\nBegin VB.Form F\r\n   Begin VB.Label L\r\n   End\r\n", null, DisplayName = "a control's End does not close the form's block")]
+    [DataRow("VERSION 5.00\rBegin VB.Form Mixed\n   Caption = \"Mixed\"\r\nEnd\r\n", 3,
+        DisplayName = "lines a carriage return, a line feed or both end, as a client counts them")]
     public void DesignerOf_EndLine_IsTheEndThatClosesTheDesignerBlock(string source, int? endLine)
     {
         var header = ModuleHeader.DesignerOf(source);

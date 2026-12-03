@@ -57,17 +57,6 @@ public static class ProjectModuleKinds
     public const string RDFormsLibraryName = "RDForms";
 
     /// <summary>
-    /// The kind of a module that the project says is the code of <paramref name="super"/>, or of no document when it is <see langword="null"/>.
-    /// </summary>
-    /// <remarks>
-    /// This overload has no file to go by, so the code of an RDForms form is a standard module here: <see cref="Of(DocClassType?, string?, string?)"/> takes
-    /// its path.
-    /// </remarks>
-    /// <param name="super">What the project says the module's document is (<see cref="RDCoreModule.Super"/>).</param>
-    /// <param name="source">The module's text (<see cref="ReadText"/>), or <see langword="null"/> when it could not be read.</param>
-    public static ProjectModuleKind Of(DocClassType? super, string? source) => Of(super, source, path: null);
-
-    /// <summary>
     /// The kind of a module that the project says is the code of <paramref name="super"/>, or of no document when it is <see langword="null"/>, in the file
     /// at <paramref name="path"/>.
     /// </summary>
