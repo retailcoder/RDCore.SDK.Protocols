@@ -151,4 +151,52 @@ public sealed class ModuleHeaderTests
     [DataRow("Option Explicit\r\nClass Shown\r\nVERSION 5.00\r\nBegin VB.Form F\r\nEnd\r\nEnd Class\r\n", DisplayName = "a header inside a block")]
     public void DesignerOf_IsNull_WithoutADesignerHeader(string? source)
         => Assert.IsNull(ModuleHeader.DesignerOf(source));
+
+    // ---- writing ----
+
+    [TestMethod]
+    [DataRow(ClassInstancing.Private, false, "False", "False", DisplayName = "Private")]
+    [DataRow(ClassInstancing.PublicNotCreatable, true, "True", "False", DisplayName = "PublicNotCreatable, with a default instance")]
+    [DataRow(ClassInstancing.PublicCreatable, false, "True", "True", DisplayName = "PublicCreatable")]
+    public void AClassModulesHeader_IsReadBackAsAClassOfItsName_WithTheAttributesOfItsInstancing(
+        ClassInstancing instancing, bool predeclaredId, string exposed, string creatable)
+    {
+        var source = ModuleHeader.OfClassModule("Widget", instancing, predeclaredId, "\r\n") + "Option Explicit\r\n";
+
+        Assert.AreEqual(true, ModuleHeader.IsClassModule(source));
+        Assert.IsNull(ModuleHeader.DesignerOf(source));
+        Assert.AreEqual("Widget", ModuleName.FromSource(source));
+        Assert.AreEqual(4, ModuleHeader.AttributesLineOf(source), "the attributes follow the BEGIN block, VB_Name first");
+        var lines = source.Split("\r\n");
+        CollectionAssert.Contains(lines, $"Attribute VB_Exposed = {exposed}");
+        CollectionAssert.Contains(lines, $"Attribute VB_Creatable = {creatable}");
+        CollectionAssert.Contains(lines, $"Attribute VB_PredeclaredId = {(predeclaredId ? "True" : "False")}");
+        CollectionAssert.Contains(lines, "Attribute VB_GlobalNameSpace = False");
+    }
+
+    [TestMethod]
+    public void AClassModulesHeader_OpensAsTheVBEExportsOne()
+        => StringAssert.StartsWith(ModuleHeader.OfClassModule("Widget", ClassInstancing.Private, predeclaredId: false, "\r\n"),
+            ClassModule.Replace("\"C1\"", "\"Widget\""));
+
+    [TestMethod]
+    [DataRow("\r\n")]
+    [DataRow("\n")]
+    [DataRow("\r")]
+    public void AStandardModulesHeader_IsItsNameLine_ReadBackWithItsQuotes(string newLine)
+    {
+        var source = ModuleHeader.OfStandardModule("Odd\"Name", newLine) + "Option Explicit" + newLine;
+
+        Assert.AreEqual(false, ModuleHeader.IsClassModule(source));
+        Assert.AreEqual("Odd\"Name", ModuleName.FromSource(source));
+        Assert.AreEqual(new SourceRange(0, 21, 0, 30), ModuleHeader.NameRangeOf(source), "the name as written, its quote doubled");
+        Assert.AreEqual("Option Explicit", source.Split(newLine)[1]);
+    }
+
+    [TestMethod]
+    public void AHeader_NeedsAName_AndALineBreak()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => ModuleHeader.OfStandardModule("", "\r\n"));
+        Assert.ThrowsExactly<ArgumentException>(() => ModuleHeader.OfClassModule("Widget", ClassInstancing.Private, false, ""));
+    }
 }
