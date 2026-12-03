@@ -22,14 +22,19 @@ namespace RDCore.SDK.Workspace;
 public static partial class ModuleHeader
 {
     /// <summary>
-    /// The header of a new standard module's file, as the VBE exports one: its <c>Attribute VB_Name</c> line (<strong>MS-VBAL §4.2</strong>).
+    /// A module's <c>Attribute VB_Name</c> line (<strong>MS-VBAL §4.2</strong>): the whole header of a new standard module's file, as the VBE exports
+    /// one, and the line an edit inserts at <see cref="AttributesLineOf"/> into a module of any kind that does not name itself.
     /// </summary>
     /// <param name="name">The module's name; a quote in it is written doubled, as <see cref="ModuleName.FromSource"/> reads it.</param>
-    /// <param name="newLine">The line break that ends each line: the text the header goes in uses one.</param>
-    /// <returns>The header, its last line ended: the module's code follows it.</returns>
+    /// <param name="newLine">The line break that ends the line: the text the line goes in uses one.</param>
+    /// <returns>The line, ended: the module's code or its next attribute follows it.</returns>
     /// <exception cref="ArgumentException"><paramref name="name"/> or <paramref name="newLine"/> is empty.</exception>
-    public static string OfStandardModule(string name, string newLine)
-        => NameLine(name, newLine);
+    public static string NameAttribute(string name, string newLine)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentException.ThrowIfNullOrEmpty(newLine);
+        return $"Attribute VB_Name = \"{name.Replace("\"", "\"\"")}\"{newLine}";
+    }
 
     /// <summary>
     /// The header of a new class module's file, as the VBE exports one: the <c>VERSION 1.0 CLASS</c> block, then its attributes (<strong>MS-VBAL §4.2</strong>,
@@ -56,19 +61,11 @@ public static partial class ModuleHeader
         string Line(string text) => text + newLine;
         string Flag(bool value) => value ? "True" : "False";
         return Line("VERSION 1.0 CLASS") + Line("BEGIN") + Line("  MultiUse = -1  'True") + Line("END")
-            + NameLine(name, newLine)
+            + NameAttribute(name, newLine)
             + Line("Attribute VB_GlobalNameSpace = False")
             + Line($"Attribute VB_Creatable = {Flag(creatable)}")
             + Line($"Attribute VB_PredeclaredId = {Flag(predeclaredId)}")
             + Line($"Attribute VB_Exposed = {Flag(exposed)}");
-    }
-
-    // the Attribute VB_Name line, its quotes doubled as ModuleName reads them back.
-    private static string NameLine(string name, string newLine)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(name);
-        ArgumentException.ThrowIfNullOrEmpty(newLine);
-        return $"Attribute VB_Name = \"{name.Replace("\"", "\"\"")}\"{newLine}";
     }
 
     /// <summary>
