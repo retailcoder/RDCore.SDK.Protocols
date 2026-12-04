@@ -34,6 +34,18 @@ public sealed class ProgramInvocationResultTests
         Assert.IsFalse(result.HasValue);
     }
 
+    // what the runtime says of the error beside its description goes with it, and a result that says nothing more has none.
+    [TestMethod]
+    public void ARunTimeErrorsVerboseText_IsWrittenAndReadBack()
+    {
+        var result = ProgramInvocationResult.RuntimeError(448, "Named argument not found", "VBR00448") with { ErrorVerbose = "Fire has no parameter Range." };
+
+        var back = JsonSerializer.Deserialize<ProgramInvocationResult>(JsonSerializer.Serialize(result))!;
+
+        Assert.AreEqual(result.ErrorVerbose, back.ErrorVerbose);
+        Assert.IsNull(ProgramInvocationResult.RuntimeError(13, "Type mismatch", "VBR00013").ErrorVerbose);
+    }
+
     [TestMethod]
     [DataRow(ExecutionOutcome.Completed)]
     [DataRow(ExecutionOutcome.RuntimeError)]
