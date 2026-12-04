@@ -5,7 +5,7 @@ using RDCore.SDK.Workspace.Forms;
 namespace RDCore.SDK.Workspace;
 
 /// <summary>
-/// Reads what a VBA module's header says about the module itself.
+/// Reads what a VBA module's header says about the module itself, and writes the header of a new module.
 /// </summary>
 /// <remarks>
 /// A class or designer module (a <c>.cls</c>, a <c>UserForm</c>) is exported with a <c>VERSION</c>
@@ -21,6 +21,53 @@ namespace RDCore.SDK.Workspace;
 /// </remarks>
 public static partial class ModuleHeader
 {
+    /// <summary>
+    /// A module's <c>Attribute VB_Name</c> line (<strong>MS-VBAL §4.2</strong>): the whole header of a new standard module's file, as the VBE exports
+    /// one, and the line an edit inserts at <see cref="AttributesLineOf"/> into a module of any kind that does not name itself.
+    /// </summary>
+    /// <param name="name">The module's name; a quote in it is written doubled, as <see cref="ModuleName.FromSource"/> reads it.</param>
+    /// <param name="newLine">The line break that ends the line: the text the line goes in uses one.</param>
+    /// <returns>The line, ended: the module's code or its next attribute follows it.</returns>
+    /// <exception cref="ArgumentException"><paramref name="name"/> or <paramref name="newLine"/> is empty.</exception>
+    public static string NameAttribute(string name, string newLine)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentException.ThrowIfNullOrEmpty(newLine);
+        return $"Attribute VB_Name = \"{name.Replace("\"", "\"\"")}\"{newLine}";
+    }
+
+    /// <summary>
+    /// The header of a new class module's file, as the VBE exports one: the <c>VERSION 1.0 CLASS</c> block, then its attributes (<strong>MS-VBAL §4.2</strong>,
+    /// <strong>§5.2.4.1</strong>): <c>VB_Name</c>, <c>VB_GlobalNameSpace = False</c>, <c>VB_Creatable</c> and <c>VB_Exposed</c> for its
+    /// <paramref name="instancing"/>, and <c>VB_PredeclaredId</c>.
+    /// </summary>
+    /// <param name="name">The class's name; a quote in it is written doubled, as <see cref="ModuleName.FromSource"/> reads it.</param>
+    /// <param name="instancing">Whether projects that reference the class's project see it and create it.</param>
+    /// <param name="predeclaredId">Whether the class has a default instance (<strong>MS-VBAL §5.2.4.1.2</strong>).</param>
+    /// <param name="newLine">The line break that ends each line: the text the header goes in uses one.</param>
+    /// <returns>The header, its last line ended: the class's code follows it.</returns>
+    /// <exception cref="ArgumentException"><paramref name="name"/> or <paramref name="newLine"/> is empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="instancing"/> is not a <see cref="ClassInstancing"/> value.</exception>
+    public static string OfClassModule(string name, ClassInstancing instancing, bool predeclaredId, string newLine)
+    {
+        var (exposed, creatable) = instancing switch
+        {
+            ClassInstancing.Private => (false, false),
+            ClassInstancing.PublicNotCreatable => (true, false),
+            ClassInstancing.PublicCreatable => (true, true),
+            _ => throw new ArgumentOutOfRangeException(nameof(instancing), instancing, null),
+        };
+
+        string Line(string text) => text + newLine;
+        string Flag(bool value) => value ? "True" : "False";
+        return Line("VERSION 1.0 CLASS") + Line("BEGIN") + Line("  MultiUse = -1  'True") + Line("END")
+            + NameAttribute(name, newLine)
+            + Line("Attribute VB_GlobalNameSpace = False")
+            + Line($"Attribute VB_Creatable = {Flag(creatable)}")
+            + Line($"Attribute VB_PredeclaredId = {Flag(predeclaredId)}")
+            + Line($"Attribute VB_Exposed = {Flag(exposed)}");
+    }
+
     /// <summary>
     /// Whether <paramref name="source"/> carries a module <c>VERSION</c> header: it is a class
     /// or designer module. <c>null</c> when there is no source to inspect.
