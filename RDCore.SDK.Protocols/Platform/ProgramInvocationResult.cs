@@ -40,6 +40,13 @@ public sealed record class ProgramInvocationResult
     public string ErrorMessage { get; init; } = string.Empty;
 
     /// <summary>
+    /// What the runtime says of the run-time error beyond its description (<see cref="ErrorMessage"/>), as plain text: such as the name a named argument
+    /// gives that no parameter has, or the argument that is not of its parameter's type. <see langword="null"/> when it says no more, and for any other
+    /// outcome. A host shows it as a client shows <see cref="ExecuteResult.ErrorVerbose"/>, under the description.
+    /// </summary>
+    public string? ErrorVerbose { get; init; }
+
+    /// <summary>
     /// The <strong>RD-VBAL §2.6.3</strong> diagnostic code of the run-time error (<c>VBR</c> for one the runtime raised, <c>VBA</c> for one the program
     /// raised); empty for any other outcome.
     /// </summary>
