@@ -117,6 +117,9 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AllowRunsForSession" xml:space="preserve">
+    <value>Allow runs for the rest of this session</value>
+  </data>
   <data name="DuplicateId" xml:space="preserve">
     <value>A request with this id is still running.</value>
   </data>
@@ -127,6 +130,10 @@
   <data name="NoSuchMethod" xml:space="preserve">
     <value>The server has no method &quot;{0}&quot;.</value>
     <comment>{0}: the method the message names.</comment>
+  </data>
+  <data name="NoSuchTool" xml:space="preserve">
+    <value>The server has no tool &quot;{0}&quot;.</value>
+    <comment>{0}: the tool the call names.</comment>
   </data>
   <data name="NoToolNamed" xml:space="preserve">
     <value>The call names no tool.</value>
@@ -144,5 +151,16 @@
   <data name="ParametersNotRead" xml:space="preserve">
     <value>The parameters of the call cannot be read: {0}</value>
     <comment>{0}: what the JSON reader said.</comment>
+  </data>
+  <data name="RunApproval" xml:space="preserve">
+    <value>Allow the assistant to run code of the workspace: {0} {1}?</value>
+    <comment>{0}: the tool, by its title or name; {1}: its arguments, as JSON.</comment>
+  </data>
+  <data name="RunDeclined" xml:space="preserve">
+    <value>The person declined the run. Nothing was run.</value>
+  </data>
+  <data name="RunNotAsked" xml:space="preserve">
+    <value>The person could not be asked to allow the run, and nothing was run: {0}</value>
+    <comment>{0}: the error the host answered with.</comment>
   </data>
 </root>

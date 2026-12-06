@@ -117,6 +117,9 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AllowRunsForSession" xml:space="preserve">
+    <value>Permettre les exécutions jusqu&apos;à la fin de cette session</value>
+  </data>
   <data name="DuplicateId" xml:space="preserve">
     <value>Une requête qui a cet identifiant est encore en cours.</value>
   </data>
@@ -125,6 +128,9 @@
   </data>
   <data name="NoSuchMethod" xml:space="preserve">
     <value>Le serveur n&apos;a aucune méthode « {0} ».</value>
+  </data>
+  <data name="NoSuchTool" xml:space="preserve">
+    <value>Le serveur n&apos;a aucun outil « {0} ».</value>
   </data>
   <data name="NoToolNamed" xml:space="preserve">
     <value>L&apos;appel ne nomme aucun outil.</value>
@@ -140,5 +146,14 @@
   </data>
   <data name="ParametersNotRead" xml:space="preserve">
     <value>Les paramètres de l&apos;appel ne peuvent pas être lus : {0}</value>
+  </data>
+  <data name="RunApproval" xml:space="preserve">
+    <value>Permettre à l&apos;assistant d&apos;exécuter du code de l&apos;espace de travail : {0} {1}?</value>
+  </data>
+  <data name="RunDeclined" xml:space="preserve">
+    <value>La personne a refusé l&apos;exécution. Rien n&apos;a été exécuté.</value>
+  </data>
+  <data name="RunNotAsked" xml:space="preserve">
+    <value>La personne n&apos;a pas pu être consultée sur l&apos;exécution, et rien n&apos;a été exécuté : {0}</value>
   </data>
 </root>

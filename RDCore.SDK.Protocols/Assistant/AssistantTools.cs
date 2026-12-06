@@ -68,7 +68,9 @@ public sealed record class ToolDescriptor
 /// What a call of a tool does, as hints a client decides by whether to ask its user before it calls it.
 /// </summary>
 /// <remarks>
-/// The hints describe the tool; they guard nothing. A client that applies a tool's edits applies them only once its user approves them.
+/// The hints describe the tool, and the language server enforces none of them. A client decides by them whether to ask its user before a call
+/// (<see cref="McpToolServer"/>, to a host that can ask, asks before a call of a tool that runs code), and applies a tool's edits only once its user
+/// approves them.
 /// </remarks>
 public sealed record class ToolAnnotations
 {
@@ -97,8 +99,15 @@ public sealed record class ToolAnnotations
     /// calls the tool.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Serialized as <c>hexide.runsCode</c> (<see cref="Client.RDCorePlatformProtocol.RunsCodeAnnotation"/>), the annotation HexIDE's chat reads, and left out
     /// when it is <see langword="false"/>.
+    /// </para>
+    /// <para>
+    /// A tool that runs code and requires a <c>session</c> argument is taken as continuing the run that answered with that session
+    /// (<c>structuredContent.session</c>): once the person allowed that run, <see cref="McpToolServer"/> does not put its calls to them again. Such a tool
+    /// requires <c>session</c> with that meaning only.
+    /// </para>
     /// </remarks>
     [JsonPropertyName(Client.RDCorePlatformProtocol.RunsCodeAnnotation)]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

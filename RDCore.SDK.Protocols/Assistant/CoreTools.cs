@@ -6,7 +6,7 @@ namespace RDCore.SDK.Assistant;
 /// The names of the tools the language server serves an assistant (<see cref="ToolDescriptor.Name"/>), with the arguments each takes and the structured
 /// result each answers with in this namespace.
 /// </summary>
-public static class CoreAssistantTools
+public static partial class CoreAssistantTools
 {
     /// <summary>
     /// The diagnostics of a document, or of every document of the workspace: <see cref="DiagnosticsToolArguments"/>, answered with a

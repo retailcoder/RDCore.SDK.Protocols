@@ -1,7 +1,8 @@
 namespace RDCore.SDK.Platform.Protocol;
 
 /// <summary>
-/// A constant on the wire: the value of a data row's argument, of a fake's answer, or of an argument a faked call was given.
+/// A constant on the wire: the value of a data row's argument, of a fake's answer, of an argument a faked call was given, or of what a run's entry point
+/// returned or left in a <c>ByRef</c> parameter (<see cref="ExecuteResult.ReturnValue"/>, <see cref="ExecuteResult.ByRef"/>).
 /// </summary>
 /// <remarks>
 /// The value is text in the invariant culture, written and read the same way on both ends:
@@ -18,12 +19,12 @@ namespace RDCore.SDK.Platform.Protocol;
 /// <item><term><c>String</c></term><description>The string itself.</description></item>
 /// <item><term><c>Error</c></term><description>The error number, as <c>CVErr</c> takes it (<strong>MS-VBAL §6.1.2.3.1.14</strong>).</description></item>
 /// <item><term><c>Object</c></term><description>
-/// In an <see cref="FakeInvocationRecord"/> only: the object's <c>TypeName</c>, or <see langword="null"/> for <c>Nothing</c>.
+/// In a <see cref="FakeInvocationRecord"/> and in a run's result only: the object's <c>TypeName</c>, or <see langword="null"/> for <c>Nothing</c>.
 /// </description></item>
 /// </list>
 /// <para>
-/// Arrays and user-defined types do not travel: a data row or an answer that needs one is refused with a reason, and an argument of either in a record is
-/// written with its <see cref="TypeName"/> and a <see langword="null"/> value.
+/// Arrays and user-defined types do not travel: a data row or an answer that needs one is refused with a reason, and an argument of either in a record, or
+/// a value of either in a run's result, is written with its <see cref="TypeName"/> and a <see langword="null"/> value.
 /// </para>
 /// </remarks>
 /// <param name="TypeName">The name of the value's type, such as <c>Long</c>.</param>

@@ -208,6 +208,13 @@ public class LanguageServerCapabilities
     /// a client that bridges an assistant to the platform (<c>rdc mcp</c>, an IDE's chat) asks with.
     /// </summary>
     public AssistantTools AssistantTools { get; set; } = new();
+
+    /// <summary>
+    /// If supported, the language server lists and serves the tools that run the workspace's code (<see cref="Assistant.CoreAssistantTools.RunProcedure"/>,
+    /// <see cref="Assistant.CoreAssistantTools.Evaluate"/>, the debug tools) among the tools of <see cref="AssistantTools"/>. A client advertises it when its
+    /// user is asked before each run.
+    /// </summary>
+    public AssistantRuns AssistantRuns { get; set; } = new();
 }
 
 /// <summary>
@@ -241,6 +248,7 @@ public class LanguageServerCapabilities
 [JsonDerivedType(typeof(RubberduckIndenterSettings))]
 [JsonDerivedType(typeof(ListSettingValue))]
 [JsonDerivedType(typeof(AssistantTools))]
+[JsonDerivedType(typeof(AssistantRuns))]
 public abstract record class CorePlatformClientCapability(bool IsSupported = true);
 
 /// <summary>
@@ -475,3 +483,16 @@ public record class Refactoring(bool IsSupported = false) : CorePlatformClientCa
 /// </remarks>
 /// <param name="IsSupported">Whether the capability is expected, or provided.</param>
 public record class AssistantTools(bool IsSupported = false) : CorePlatformClientCapability(IsSupported);
+
+/// <summary>
+/// Advertises that the language server serves an assistant the tools that run the workspace's code: <see cref="Assistant.CoreAssistantTools.RunProcedure"/>,
+/// <see cref="Assistant.CoreAssistantTools.Evaluate"/> and the debug tools (<see cref="Assistant.CoreAssistantTools.DebugStart"/>). A client that does not
+/// expect it is not offered them, even with <see cref="AssistantTools"/>.
+/// </summary>
+/// <remarks>
+/// A run starts as the user starts one under a debugger: attended, so a dialog is shown to the person, unless the client also expects
+/// <see cref="Unattended"/>. Each tool that starts a run is annotated <see cref="Assistant.ToolAnnotations.RunsCodeHint"/>, so that the assistant's host
+/// asks the person before it calls one.
+/// </remarks>
+/// <param name="IsSupported">Whether the capability is expected, or provided.</param>
+public record class AssistantRuns(bool IsSupported = false) : CorePlatformClientCapability(IsSupported);

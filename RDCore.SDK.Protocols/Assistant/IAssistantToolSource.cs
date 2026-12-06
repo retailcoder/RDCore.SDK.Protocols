@@ -1,17 +1,18 @@
 namespace RDCore.SDK.Assistant;
 
 /// <summary>
-/// Where an assistant bridge gets the tools it serves: the language server's catalog, through whatever connection the bridge has to it
-/// (<c>rdcore/tools/list</c> and <c>rdcore/tools/call</c>).
+/// Tools listed and called through a connection to whatever serves them (<c>rdcore/tools/list</c> and <c>rdcore/tools/call</c>): the language server's
+/// catalog, for an assistant bridge, or a running extension, for that catalog.
 /// </summary>
 /// <remarks>
 /// A <see cref="McpToolServer"/> serves the tools of one source. A client app fills it from its LSP connection (<c>ClientAppToolSource</c>); an IDE add-in
-/// can fill it from its host's channel to the language server.
+/// can fill it from its host's channel to the language server. The language server's catalog lists and calls an extension's tools through one,
+/// over its connection to the extension.
 /// </remarks>
 public interface IAssistantToolSource
 {
     /// <summary>
-    /// Completes once the language server can list and call its tools.
+    /// Completes once the tools can be listed and called.
     /// </summary>
     /// <param name="cancellationToken">A token that stops the wait.</param>
     /// <returns>A task that completes when the tools can be listed and called.</returns>
@@ -21,7 +22,7 @@ public interface IAssistantToolSource
     /// Lists the tools (<c>rdcore/tools/list</c>).
     /// </summary>
     /// <param name="cancellationToken">A token that cancels the request.</param>
-    /// <returns>Every tool of the catalog.</returns>
+    /// <returns>Every tool the source serves.</returns>
     Task<ToolsListResult> ListAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -30,7 +31,7 @@ public interface IAssistantToolSource
     /// <param name="call">The tool and its arguments.</param>
     /// <param name="cancellationToken">A token that cancels the call.</param>
     /// <returns>What the tool answers; a refusal is a result whose <see cref="ToolCallResult.IsError"/> is <see langword="true"/>.</returns>
-    /// <exception cref="Exception">The language server refused the request, or the connection failed; the message says why.</exception>
+    /// <exception cref="Exception">What serves the tools refused the request, or the connection failed; the message says why.</exception>
     Task<ToolCallResult> CallAsync(ToolCallParams call, CancellationToken cancellationToken);
 }
 
