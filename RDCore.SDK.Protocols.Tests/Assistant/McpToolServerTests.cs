@@ -520,8 +520,8 @@ public sealed class McpToolServerTests
         }
     }
 
-    // a host on one end of two pipes, the server on the other. The pipes are in memory, and a read waits without a thread: an anonymous pipe is synchronous
-    // on Windows, so every session waiting on one held a thread of the pool, and sessions run in parallel starved it until reads timed out.
+    // a host on one end of two pipes, the server on the other. The pipes are in memory, so a read waits without holding a thread: an anonymous pipe is
+    // synchronous on Windows, and sessions run in parallel, each holding a thread of the pool on a read, starve the pool until the reads time out.
     private sealed class Session : IAsyncDisposable
     {
         private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(30);
