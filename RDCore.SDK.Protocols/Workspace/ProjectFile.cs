@@ -29,9 +29,11 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// project's <c>build</c> section (<see cref="RDCoreProject.Build"/>), and the format 1.2 the project's <c>KeepSystemTheme</c>
     /// (<see cref="RDCoreProject.KeepSystemTheme"/>), its <c>Make</c> section (<see cref="RDCoreProject.Make"/>), and the <c>build</c> section's
     /// <c>ConsoleApplication</c> output type (<see cref="ProjectOutputType.ConsoleApplication"/>). The format 1.3 adds the references to other projects
-    /// of the workspace (<see cref="RDCoreReference.IsProject"/>).
+    /// of the workspace (<see cref="RDCoreReference.IsProject"/>). The format 1.4 reads a reference written as its name alone, for a project file
+    /// written by hand; the platform writes every reference as an object, so a
+    /// project file it saves is read by every platform of the format 1.
     /// </remarks>
-    public const string SchemaVersion = "1.3";
+    public const string SchemaVersion = "1.4";
 
     /// <summary>
     /// Where the text of a project file writes the project's name (<see cref="RDCoreProject.Name"/>): the value of its <c>Name</c> member, between its quotes.
@@ -364,10 +366,17 @@ public record class RDCoreProject
     /// The libraries and projects the project references, in their priority order (<strong>RD-VBAL §2.2.3.2</strong>).
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The standard library (<c>VBA</c>) is none of them: every project has it, in every dialect (<strong>RD-VBAL §6.0</strong>), and a project file does not
     /// list it. A project file that does - with the path of Office's <c>VBE7.DLL</c>, as a VB6 project's references do - is read without it, and written
     /// without it (<see cref="RDCoreReference.IsStandardLibrary"/>).
+    /// </para>
+    /// <para>
+    /// A reference may be written as its name alone, <c>"MSForms"</c>, in a project file written by hand, and either form is read; it is written as an
+    /// object.
+    /// </para>
     /// </remarks>
+    [JsonConverter(typeof(RDCoreReferenceListJsonConverter))]
     public RDCoreReference[] References { get; init; } = [];
 
     /// <summary>
@@ -779,6 +788,42 @@ public sealed class RDCoreModuleJsonConverter : JsonConverter<RDCoreModule>
 
         writer.WriteEndObject();
     }
+}
+
+// Reads the references of a project (RDCoreProject.References, RD-VBAL §2.2.3.2) each from its name alone or from an object, and writes each as an object.
+// ["MSForms", "stdole"] is read as [{ "Name": "MSForms" }, { "Name": "stdole" }], the case of a name as it is written, and the two forms can be mixed in a
+// list. The name alone is for a project file written by hand, and is read from the format 1.4 (ProjectFile.SchemaVersion). The platform writes every
+// reference as an object, so that a project file it saves is read by a platform of the format 1.0 to 1.3 too.
+// This is the same shorthand a project file has for its files and modules (RDCoreFileJsonConverter, RDCoreModuleJsonConverter). The converter is the list's:
+// an object in the list is read as RDCoreReference reads it, and a reference read on its own is an object.
+internal sealed class RDCoreReferenceListJsonConverter : JsonConverter<RDCoreReference[]>
+{
+    public override RDCoreReference[] Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            throw new JsonException($"The references of a project are a list, not a {reader.TokenType}.");
+        }
+
+        var references = new List<RDCoreReference>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.StartObject))
+            {
+                throw new JsonException($"A reference of a project is its name or an object, not a {reader.TokenType} (References[{references.Count}]).");
+            }
+
+            references.Add(reader.TokenType == JsonTokenType.String
+                ? new RDCoreReference { Name = reader.GetString()! }
+                : JsonSerializer.Deserialize<RDCoreReference>(ref reader, options)!);
+        }
+
+        return [.. references];
+    }
+
+    // every reference is written as an object, so that a project file the platform saves is read by every platform of the format 1.
+    public override void Write(Utf8JsonWriter writer, RDCoreReference[] value, JsonSerializerOptions options)
+        => JsonSerializer.Serialize(writer, value, options);
 }
 
 /// <summary>

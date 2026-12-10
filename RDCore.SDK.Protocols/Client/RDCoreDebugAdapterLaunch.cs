@@ -30,6 +30,13 @@ public sealed record class RDCoreDebugAdapterLaunchOptions
     /// The name of the procedure the program starts with; <see langword="null"/> for <c>Main</c>.
     /// </summary>
     public string? EntryPoint { get; init; }
+
+    /// <summary>
+    /// The full path of the file of the workspace the program starts in: the debug adapter looks for the entry point in its modules only.
+    /// <see langword="null"/> for the modules of the whole workspace.
+    /// </summary>
+    /// <remarks>The debug adapter refuses a file that is not one of the workspace's, with the reason.</remarks>
+    public string? Program { get; init; }
 }
 
 /// <summary>
@@ -44,8 +51,9 @@ public sealed record class RDCoreDebugAdapterLaunchOptions
 /// </para>
 /// <para>
 /// What to run is said in the DAP <c>launch</c> request, beyond what every <c>launch</c> request says: <see cref="LaunchArguments"/>, named
-/// <see cref="ModuleArgument"/> and <see cref="EntryPointArgument"/>. Each is there only when the client said it, and the adapter decides what is not: a launch
-/// that names no module runs the one standard module that declares the entry point, and is refused, with the reason, when none does or more than one does.
+/// <see cref="ModuleArgument"/>, <see cref="EntryPointArgument"/> and <see cref="ProgramArgument"/>. Each is there only when the client said it, and the
+/// adapter decides what is not: a launch that names no module runs the one standard module that declares the entry point, of the file it names or of the
+/// whole workspace, and is refused, with the reason, when none does or more than one does.
 /// </para>
 /// <para>
 /// A DAP <c>attach</c> request runs no program, and takes no argument beyond what every <c>attach</c> request says. The adapter brings the platform up for the
@@ -68,6 +76,11 @@ public sealed class RDCoreDebugAdapterLaunch
     /// <summary>The argument of the <c>launch</c> request that names the procedure the program starts with: <c>entryPoint</c>.</summary>
     public const string EntryPointArgument = "entryPoint";
 
+    /// <summary>
+    /// The argument of the <c>launch</c> request that names the file the program starts in: <c>program</c>, as a DAP launch names a program.
+    /// </summary>
+    public const string ProgramArgument = "program";
+
     /// <summary>The platform root, as a full path.</summary>
     public required string PlatformRoot { get; init; }
 
@@ -87,8 +100,8 @@ public sealed class RDCoreDebugAdapterLaunch
     public required IReadOnlyDictionary<string, string> Environment { get; init; }
 
     /// <summary>
-    /// What the client's <c>launch</c> request says beyond what every one says, by name: <see cref="ModuleArgument"/> and <see cref="EntryPointArgument"/>, each
-    /// when the client gave one, and none when it gave neither.
+    /// What the client's <c>launch</c> request says beyond what every one says, by name: <see cref="ModuleArgument"/>, <see cref="EntryPointArgument"/> and
+    /// <see cref="ProgramArgument"/>, each when the client gave one, and none when it gave none.
     /// </summary>
     public required IReadOnlyDictionary<string, string> LaunchArguments { get; init; }
 
@@ -114,6 +127,11 @@ public sealed class RDCoreDebugAdapterLaunch
         if (!string.IsNullOrWhiteSpace(options.EntryPoint))
         {
             launch[EntryPointArgument] = options.EntryPoint;
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.Program))
+        {
+            launch[ProgramArgument] = options.Program;
         }
 
         return new RDCoreDebugAdapterLaunch

@@ -42,12 +42,13 @@ public sealed class RDCoreDebugAdapterLaunchTests
 
     private void WithLanguageServer() => File.WriteAllText(Path.Combine(_root, "RDCore.LanguageServer", Executable), string.Empty);
 
-    private RDCoreDebugAdapterLaunchOptions Options(string? module = null, string? entryPoint = null) => new()
+    private RDCoreDebugAdapterLaunchOptions Options(string? module = null, string? entryPoint = null, string? program = null) => new()
     {
         PlatformRoot = _root,
         Workspace = "file:///c:/workspace",
         Module = module,
         EntryPoint = entryPoint,
+        Program = program,
     };
 
     [TestMethod]
@@ -101,6 +102,20 @@ public sealed class RDCoreDebugAdapterLaunchTests
         Assert.HasCount(2, launch.LaunchArguments);
     }
 
+    // F5 on a file of the workspace: the program starts in it.
+    [TestMethod]
+    public void TheLaunch_SaysTheProgramFile_TheClientGave()
+    {
+        WithManifest($"RDCore.LanguageServer/{Executable}");
+        WithLanguageServer();
+        var file = Path.Combine(_root, "workspace", "Ledger.bas");
+
+        var launch = RDCoreDebugAdapterLaunch.Prepare(Options(program: file));
+
+        Assert.AreEqual(file, launch.LaunchArguments[RDCoreDebugAdapterLaunch.ProgramArgument]);
+        Assert.HasCount(1, launch.LaunchArguments);
+    }
+
     // a project names no startup object: what the client does not say, the adapter decides.
     [TestMethod]
     [DataRow(null, DisplayName = "nothing given")]
@@ -110,7 +125,7 @@ public sealed class RDCoreDebugAdapterLaunchTests
         WithManifest($"RDCore.LanguageServer/{Executable}");
         WithLanguageServer();
 
-        var launch = RDCoreDebugAdapterLaunch.Prepare(Options(module: given, entryPoint: given));
+        var launch = RDCoreDebugAdapterLaunch.Prepare(Options(module: given, entryPoint: given, program: given));
 
         Assert.IsEmpty(launch.LaunchArguments);
     }
