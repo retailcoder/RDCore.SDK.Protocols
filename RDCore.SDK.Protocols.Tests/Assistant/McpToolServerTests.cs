@@ -1,6 +1,6 @@
 using RDCore.SDK.Assistant;
 using System.Globalization;
-using System.IO.Pipes;
+using System.IO.Pipelines;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -520,23 +520,26 @@ public sealed class McpToolServerTests
         }
     }
 
-    // a host on one end of two pipes, the server on the other.
+    // a host on one end of two pipes, the server on the other. The pipes are in memory, and a read waits without a thread: an anonymous pipe is synchronous
+    // on Windows, so every session waiting on one held a thread of the pool, and sessions run in parallel starved it until reads timed out.
     private sealed class Session : IAsyncDisposable
     {
         private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(30);
-        private readonly AnonymousPipeServerStream _toServer = new(PipeDirection.Out);
-        private readonly AnonymousPipeServerStream _fromServer = new(PipeDirection.In);
-        private readonly AnonymousPipeClientStream _serverInput;
-        private readonly AnonymousPipeClientStream _serverOutput;
+        private readonly Pipe _toServerPipe = new();
+        private readonly Pipe _fromServerPipe = new();
+        private readonly Stream _toServer;
+        private readonly Stream _serverInput;
+        private readonly Stream _serverOutput;
         private readonly StreamReader _answers;
         private readonly Task _run;
         private bool _ended;
 
         private Session(IAssistantToolSource tools, McpLimits? limits)
         {
-            _serverInput = new AnonymousPipeClientStream(PipeDirection.In, _toServer.ClientSafePipeHandle);
-            _serverOutput = new AnonymousPipeClientStream(PipeDirection.Out, _fromServer.ClientSafePipeHandle);
-            _answers = new StreamReader(_fromServer, new UTF8Encoding(false));
+            _toServer = _toServerPipe.Writer.AsStream();
+            _serverInput = _toServerPipe.Reader.AsStream();
+            _serverOutput = _fromServerPipe.Writer.AsStream();
+            _answers = new StreamReader(_fromServerPipe.Reader.AsStream(), new UTF8Encoding(false));
             var server = new McpToolServer(tools, Server, limits);
             _run = Task.Run(async () =>
             {
