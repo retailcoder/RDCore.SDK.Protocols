@@ -14,6 +14,14 @@ public static class ServerCommands
     public const string ImportProject = "rdcore.importProject";
 
     /// <summary>
+    /// Ports a form to RDForms: renames a <c>.frm</c> (and its <c>.frx</c>) to a <c>.rdform</c>, writes the form's designer as the <c>.xaml</c> of the
+    /// <c>.rdform</c>, and rewrites the code of the form to the RDForms control model. Its one argument is the URI of the <c>.frm</c>. The language server
+    /// answers with one workspace edit, which the client applies, and with the notices of what the port changed, or one refusal when the form cannot be
+    /// ported. It is the command of the <see cref="RefactoringKinds.PortForm"/> source action.
+    /// </summary>
+    public const string PortForm = "rdcore.portForm";
+
+    /// <summary>
     /// Changes the project of the workspace to fix a finding: makes the changes of a diagnostic's project fix (<c>DiagnosticFixes.Project</c>), writes the
     /// project file, and loads the workspace it then lists. Its arguments are the URI of the document the diagnostic is in, and the project fix, as the
     /// diagnostic's <c>data</c> writes it. It is the command of the quick fix of such a diagnostic.
