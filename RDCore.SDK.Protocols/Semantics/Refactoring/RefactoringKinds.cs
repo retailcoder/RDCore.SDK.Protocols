@@ -34,10 +34,8 @@ public static class RefactoringKinds
     public const string ImportProject = "source.rdcore.importProject";
 
     /// <summary>
-    /// Port to RDForms: a source action of a form, offered in a <c>.frm</c> document. Its command is <see cref="ServerCommands.PortForm"/>, which the
-    /// language server runs: the <c>.frm</c> is renamed to a <c>.rdform</c>, its designer is written to a <c>.xaml</c> of the same base name, the
-    /// <c>.frx</c> is deleted (kept, with a notice, when one of its records cannot be read), and the code of the form is rewritten to the RDForms types,
-    /// members, events, handler shapes, units and constants. A client that cannot take the edit is offered the action disabled, with why.
+    /// Port to RDForms: a source action offered in a <c>.frm</c> document. Its command, <see cref="ServerCommands.PortForm"/>, ports the form. A client
+    /// that cannot take the edit is offered the action disabled, with why.
     /// </summary>
     public const string PortForm = "source.rdcore.portForm";
 
