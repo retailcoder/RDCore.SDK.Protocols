@@ -14,10 +14,12 @@ public static class ServerCommands
     public const string ImportProject = "rdcore.importProject";
 
     /// <summary>
-    /// Ports a form to RDForms: renames a <c>.frm</c> (and its <c>.frx</c>) to a <c>.rdform</c>, writes the form's designer as the <c>.xaml</c> of the
-    /// <c>.rdform</c>, and rewrites the code of the form to the RDForms control model. Its one argument is the URI of the <c>.frm</c>. The language server
-    /// answers with one workspace edit, which the client applies, and with the notices of what the port changed, or one refusal when the form cannot be
-    /// ported. It is the command of the <see cref="RefactoringKinds.PortForm"/> source action.
+    /// Ports a form to RDForms: renames the <c>.frm</c> to a <c>.rdform</c>, which keeps its <c>Attribute</c> lines and drops the designer block and the
+    /// <c>Object =</c> lines, writes the form's designer to a <c>.xaml</c> of the same base name in the same folder, deletes the <c>.frx</c> (it is kept,
+    /// with a notice, when one of its records cannot be read), and rewrites the code of the form to the RDForms types, members, events, handler shapes,
+    /// units and constants. Its one argument is the URI of the <c>.frm</c>. The language server answers with one workspace edit, which the client applies,
+    /// and with the notices of what the port changed, or one refusal when the form cannot be ported. It is the command of the
+    /// <see cref="RefactoringKinds.PortForm"/> source action.
     /// </summary>
     public const string PortForm = "rdcore.portForm";
 
