@@ -61,10 +61,7 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
                         return null;
                     }
 
-                    // the token starts at its opening quote; its raw value is as written, escapes and all.
-                    var from = start + System.Text.Encoding.UTF8.GetCharCount(bytes, 0, (int)reader.TokenStartIndex + 1);
-                    var to = from + System.Text.Encoding.UTF8.GetCharCount(reader.ValueSpan);
-                    return new RDCore.SDK.Model.Source.SourceRange(PositionOf(text, from), PositionOf(text, to));
+                    return RangeOfString(text, start, bytes, reader);
                 }
 
                 if (reader.CurrentDepth >= 1 && reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
@@ -79,6 +76,120 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Where the text of a project file writes the name of a reference (<see cref="RDCoreReference.Name"/>): the string of a reference written as its name
+    /// alone, <c>"MSForms"</c>, or the value of the <c>Name</c> member of a reference written as an object, between its quotes. An edit of that range renames
+    /// the reference in its file, and a finding about the reference is placed on that range.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A project file lists its references in the <c>References</c> member of its <c>ProjectInfo</c> (<see cref="RDCoreProject.References"/>), in either form
+    /// (<see cref="SchemaVersion"/>), and a list may have both. The range is of the first entry of that name: the name is matched whatever its case, as a
+    /// name is in VBA, and as the entry writes it, escapes decoded. A <c>Name</c> member elsewhere in the file, such as the project's own, is not a reference's.
+    /// </para>
+    /// <para>
+    /// The text is read as <see cref="NameRangeIn"/> reads it: comments and trailing commas are skipped, and a byte order mark is not part of the text. The
+    /// platform lists no standard library (<see cref="RDCoreReference.IsStandardLibrary"/>) in a project file it writes, but an entry of that name that a
+    /// file lists has a range as any other does.
+    /// </para>
+    /// </remarks>
+    /// <param name="text">The text of a project file, as <see cref="FileName"/> is read.</param>
+    /// <param name="name">The name of the reference, in any letter case.</param>
+    /// <returns>
+    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or is not valid JSON before the entry, or the
+    /// file lists no reference of the name in the <c>References</c> of its <c>ProjectInfo</c>.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="name"/> is <see langword="null"/>.</exception>
+    public static RDCore.SDK.Model.Source.SourceRange? ReferenceRangeIn(string text, string name)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(name);
+        var start = text.Length > 0 && text[0] == '﻿' ? 1 : 0;
+        var bytes = System.Text.Encoding.UTF8.GetBytes(text[start..]);
+        var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        try
+        {
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject
+                || !Enter(ref reader, nameof(ProjectInfo), JsonTokenType.StartObject)
+                || !Enter(ref reader, nameof(RDCoreProject.References), JsonTokenType.StartArray))
+            {
+                return null;
+            }
+
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            {
+                switch (reader.TokenType)
+                {
+                    case JsonTokenType.String when string.Equals(reader.GetString(), name, StringComparison.OrdinalIgnoreCase):
+                        return RangeOfString(text, start, bytes, reader);
+
+                    case JsonTokenType.StartObject:
+                        // the members of the entry: the name is the one called Name, whose value is a string.
+                        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+                        {
+                            var isName = reader.ValueTextEquals(nameof(RDCoreReference.Name));
+                            reader.Read();
+                            if (isName && reader.TokenType == JsonTokenType.String && string.Equals(reader.GetString(), name, StringComparison.OrdinalIgnoreCase))
+                            {
+                                return RangeOfString(text, start, bytes, reader);
+                            }
+
+                            if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+                            {
+                                reader.Skip();
+                            }
+                        }
+
+                        break;
+
+                    case JsonTokenType.StartArray:
+                        reader.Skip();
+                        break;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        return null;
+    }
+
+    // moves the reader, which is on the start of an object, to the value of its member of that name when the value is of that kind; the members before it are
+    // skipped whole. False when the object has no such member, or its value is of another kind.
+    private static bool Enter(ref Utf8JsonReader reader, string member, JsonTokenType kind)
+    {
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            var found = reader.ValueTextEquals(member);
+            if (!reader.Read())
+            {
+                return false;
+            }
+
+            if (found)
+            {
+                return reader.TokenType == kind;
+            }
+
+            if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            {
+                reader.Skip();
+            }
+        }
+
+        return false;
+    }
+
+    // the range of the string the reader is on, between its quotes: the token starts at its opening quote, and its raw value is as written, escapes and all.
+    private static RDCore.SDK.Model.Source.SourceRange RangeOfString(string text, int start, byte[] bytes, in Utf8JsonReader reader)
+    {
+        var from = start + System.Text.Encoding.UTF8.GetCharCount(bytes, 0, (int)reader.TokenStartIndex + 1);
+        var to = from + System.Text.Encoding.UTF8.GetCharCount(reader.ValueSpan);
+        return new RDCore.SDK.Model.Source.SourceRange(PositionOf(text, from), PositionOf(text, to));
     }
 
     // the line and character of an offset of a text whose lines end with a line feed, a carriage return and a line feed, or a carriage return.
