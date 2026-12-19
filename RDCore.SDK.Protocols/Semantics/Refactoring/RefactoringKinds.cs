@@ -34,6 +34,12 @@ public static class RefactoringKinds
     public const string ImportProject = "source.rdcore.importProject";
 
     /// <summary>
+    /// Port to RDForms: a source action offered in a <c>.frm</c> document. Its command, <see cref="ServerCommands.PortForm"/>, ports the form. A client
+    /// that cannot take the port's edit is offered the action disabled, with why.
+    /// </summary>
+    public const string PortForm = "source.rdcore.portForm";
+
+    /// <summary>
     /// Extract Method: the selected statements of a procedure become a procedure of their own, and a call to it. Its choices are the new procedure's name,
     /// the value it returns, and whether it routes the exits of the statements back through its result; it shows the parameters, and why each is passed as
     /// it is.

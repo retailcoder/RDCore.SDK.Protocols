@@ -14,6 +14,17 @@ public static class ServerCommands
     public const string ImportProject = "rdcore.importProject";
 
     /// <summary>
+    /// Ports a form to RDForms. The port renames the <c>.frm</c> to a <c>.rdform</c>, and deletes everything in it before the module text: the
+    /// <c>VERSION</c> line, the form's property block and the <c>Object =</c> lines. The <c>Attribute</c> lines and the code stay. It writes the form's
+    /// designer to a <c>.xaml</c> of the same base name in the same folder, and deletes the <c>.frx</c> (it is kept, with a notice, when one of its records
+    /// cannot be read). It rewrites the code of the form, and the code of the other modules that use the form, to the RDForms types, members, events,
+    /// handler shapes, units and constants. Its one argument is the URI of the <c>.frm</c>. The answer is the edit that does all of it, with the notices
+    /// of what the port changed, or one refusal, with an empty edit, when the form cannot be ported. It is the command of the
+    /// <see cref="RefactoringKinds.PortForm"/> source action.
+    /// </summary>
+    public const string PortForm = "rdcore.portForm";
+
+    /// <summary>
     /// Changes the project of the workspace to fix a finding: makes the changes of a diagnostic's project fix (<c>DiagnosticFixes.Project</c>), writes the
     /// project file, and loads the workspace it then lists. Its arguments are the URI of the document the diagnostic is in, and the project fix, as the
     /// diagnostic's <c>data</c> writes it. It is the command of the quick fix of such a diagnostic.
