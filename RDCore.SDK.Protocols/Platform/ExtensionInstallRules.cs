@@ -28,20 +28,22 @@ public sealed record BlockedExtension(string Title, Version? Version = null)
 /// (<see cref="ExtensionPackage.Install(string, ExtensionTarget, ExtensionInstallRules)"/>).
 /// </summary>
 /// <remarks>
-/// A package signed with a key in use is installed whatever its title. One that is not signed is installed when its title is allowed and no
-/// signature is required. One whose signature is invalid, or made with a retired or an unknown key, is never installed.
+/// A package signed with a key in use is installed whatever its title. One that is not signed is refused, unless
+/// <see cref="AllowUnsigned"/> is set and its title is allowed. One whose signature is invalid, or made with a retired or an
+/// unknown key, is never installed.
 /// </remarks>
 public sealed record ExtensionInstallRules
 {
     /// <summary>
-    /// The titles that are installed without a signature, compared by case.
+    /// The titles that are installed without a signature when <see cref="AllowUnsigned"/> is set, compared by case.
     /// </summary>
     public required IReadOnlyCollection<string> AllowedTitles { get; init; }
 
     /// <summary>
-    /// Whether a package that is not signed is refused, even one of an allowed title: a package that was downloaded by its title.
+    /// Whether a package that is not signed is installed when its title is allowed, as a developer's own build is. False by default. It changes
+    /// nothing for a package whose signature is invalid, or made with a retired or an unknown key.
     /// </summary>
-    public bool SignatureRequired { get; init; }
+    public bool AllowUnsigned { get; init; }
 
     /// <summary>
     /// The extensions that are not installed, signed or not.

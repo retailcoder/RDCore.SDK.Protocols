@@ -53,7 +53,7 @@ public enum ExtensionInstallOutcome
     FileHashMismatch,
     /// <summary>
     /// The zip's files are not the ones the manifest lists (<see cref="ExtensionFileHashes"/>): a file is missing, different or not listed,
-    /// a file is held twice, or the manifest lists none.
+    /// a file is held twice, the manifest lists none, or an entry's name holds a backslash.
     /// </summary>
     ContentMismatch,
     /// <summary>
@@ -83,7 +83,7 @@ public enum ExtensionInstallOutcome
     /// </summary>
     Blocked,
     /// <summary>
-    /// The package is not signed, and must be (<see cref="ExtensionInstallRules.SignatureRequired"/>).
+    /// The package is not signed, and must be (<see cref="ExtensionInstallRules.AllowUnsigned"/>).
     /// </summary>
     NotSigned,
     /// <summary>
@@ -128,7 +128,7 @@ public enum ExtensionPackOutcome
     FileHashMismatch,
     /// <summary>
     /// The folder's files are not the ones the manifest lists (<see cref="ExtensionFileHashes"/>): a file is missing, changed or not listed,
-    /// or the manifest lists none.
+    /// the manifest lists none, or a file's name holds a backslash, which Linux and macOS allow.
     /// </summary>
     ContentMismatch,
 }
@@ -232,7 +232,8 @@ public static class ExtensionPackage
         var written = new[] { Path.GetFullPath(partial), Path.GetFullPath(zip) };
         var files = Directory.EnumerateFiles(extensionFolder, "*", SearchOption.AllDirectories)
             .Where(file => !written.Contains(Path.GetFullPath(file), StringComparer.OrdinalIgnoreCase)).Order(StringComparer.Ordinal).ToList();
-        if (!ExtensionFileHashes.Match(manifest.FileHashes, ExtensionFileHashes.OfFiles(extensionFolder, files)))
+        var found = ExtensionFileHashes.OfFiles(extensionFolder, files);
+        if (found.Keys.Any(HoldsABackslash) || !ExtensionFileHashes.Match(manifest.FileHashes, found))
         {
             return ExtensionPackOutcome.ContentMismatch;
         }
@@ -282,11 +283,15 @@ public static class ExtensionPackage
     /// <param name="force">Whether a version earlier than the installed one replaces it.</param>
     /// <returns>What the install did, or why it did not install. A signature the package holds is checked, as by
     /// <see cref="Install(string, ExtensionTarget, ExtensionInstallRules)"/>.</returns>
+    /// <remarks>
+    /// New code calls <see cref="Install(string, ExtensionTarget, ExtensionInstallRules)"/>, which refuses an unsigned package by default, and a
+    /// blocked one.
+    /// </remarks>
     /// <exception cref="InvalidDataException">The zip is not one, or its manifest is longer than <see cref="ExtensionPackageManifest.MaxBytes"/>
     /// or not an extension manifest.</exception>
     /// <exception cref="IOException">The zip cannot be read, or the extension's folder cannot be written.</exception>
     public static ExtensionInstallOutcome Install(string zip, ExtensionTarget target, bool force = false) =>
-        Install(zip, target, new ExtensionInstallRules { AllowedTitles = [], Force = force }, anyTitle: true).Outcome;
+        Install(zip, target, new ExtensionInstallRules { AllowedTitles = [], AllowUnsigned = true, Force = force }, anyTitle: true).Outcome;
 
     /// <summary>
     /// Installs an extension package into a platform, in place of the installed extension of its title, if there is one, when the rules let it.
@@ -339,7 +344,7 @@ public static class ExtensionPackage
             return new(ExtensionInstallOutcome.ExecutableMissing, manifest, null, signature);
         }
 
-        if (HoldsAFileTwice(archive))
+        if (archive.Entries.Any(file => HoldsABackslash(file.FullName)) || HoldsAFileTwice(archive))
         {
             return new(ExtensionInstallOutcome.ContentMismatch, manifest, null, signature);
         }
@@ -542,7 +547,7 @@ public static class ExtensionPackage
             ExtensionSignatureState.Valid => null,
             ExtensionSignatureState.RetiredKey => ExtensionInstallOutcome.SignatureKeyRetired,
             ExtensionSignatureState.UnknownKey => ExtensionInstallOutcome.SignatureKeyUnknown,
-            ExtensionSignatureState.NotSigned when rules.SignatureRequired => ExtensionInstallOutcome.NotSigned,
+            ExtensionSignatureState.NotSigned when !rules.AllowUnsigned => ExtensionInstallOutcome.NotSigned,
             ExtensionSignatureState.NotSigned => anyTitle || rules.AllowedTitles.Contains(manifest.Title, StringComparer.Ordinal)
                 ? null
                 : ExtensionInstallOutcome.NotAllowed,
@@ -644,10 +649,13 @@ public static class ExtensionPackage
             && path.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
+    // a separator on Windows, and a character of a file's name elsewhere: no package holds one, so that each unzips to the same files everywhere.
+    private static bool HoldsABackslash(string name) => name.Contains('\\');
+
     // two entries of one name: some systems tell their cases apart, and others unzip them to one file.
     private static bool HoldsAFileTwice(ZipArchive archive)
     {
-        var files = archive.Entries.Select(entry => ExtensionFileHashes.PathOf(entry.FullName)).Where(name => !name.EndsWith('/')).ToList();
+        var files = archive.Entries.Select(entry => entry.FullName).Where(name => !name.EndsWith('/')).ToList();
         return files.Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count;
     }
 

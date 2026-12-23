@@ -68,6 +68,7 @@ public sealed class ExtensionPackageTests
     private static ExtensionInstallRules Rules(params string[] allowed) => new()
     {
         AllowedTitles = allowed,
+        AllowUnsigned = true,
         Keys = [KeyOf(Signer.InUse, ExtensionSigningKeyState.InUse), KeyOf(Signer.Retired, ExtensionSigningKeyState.Retired)],
     };
 
@@ -246,17 +247,17 @@ public sealed class ExtensionPackageTests
     }
 
     /// <summary>
-    /// Whose package it is, by what is asked of it: a download by its title requires a signature, and a file does not.
+    /// Whose package it is, by what is asked of it: an unsigned one needs both the option and an allowed title.
     /// </summary>
     public static IEnumerable<object[]> Permissions =>
     [
         [new Package(SignedBy: Signer.InUse), Rules(), ExtensionInstallOutcome.Installed],
-        [new Package(SignedBy: Signer.InUse), Rules() with { SignatureRequired = true }, ExtensionInstallOutcome.Installed],
+        [new Package(SignedBy: Signer.InUse), Rules() with { AllowUnsigned = false }, ExtensionInstallOutcome.Installed],
         [new Package(SignedBy: Signer.Retired), Rules(Title), ExtensionInstallOutcome.SignatureKeyRetired],
         [new Package(SignedBy: Signer.Unknown), Rules(Title), ExtensionInstallOutcome.SignatureKeyUnknown],
         [new Package(SignedBy: Signer.None), Rules(Title), ExtensionInstallOutcome.SignatureInvalid],
         [new Package(), Rules(Title), ExtensionInstallOutcome.Installed],
-        [new Package(), Rules(Title) with { SignatureRequired = true }, ExtensionInstallOutcome.NotSigned],
+        [new Package(), new ExtensionInstallRules { AllowedTitles = [Title] }, ExtensionInstallOutcome.NotSigned],
         [new Package(), Rules("rdcore.web"), ExtensionInstallOutcome.NotAllowed],
         [new Package(SignedBy: Signer.InUse), Rules(Title) with { Blocked = [new("rdcore.web")] }, ExtensionInstallOutcome.Blocked],
         [new Package(), Rules(Title) with { Blocked = [new(Title, new Version(1, 0))] }, ExtensionInstallOutcome.Blocked],
@@ -291,6 +292,9 @@ public sealed class ExtensionPackageTests
         [new Package(SignedBy: Signer.InUse, Also: "extension.signature.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
         [new Package(SignedBy: Signer.InUse, Also: "Extension.Signature.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
         [new Package(SignedBy: Signer.InUse, Also: "./extension.signature.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(SignedBy: Signer.InUse, Also: "./lib\\RDCore.Web.dll"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(ExtraEntry: null, Missing: "lib/RDCore.Web.dll", Also: "lib\\RDCore.Web.dll", AlsoContent: "missing"),
+            ExtensionInstallOutcome.ContentMismatch],
         [new Package(Also: "./extension.signature.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
         [new Package(Also: "Extension.Signature.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
     ];
@@ -563,6 +567,25 @@ public sealed class ExtensionPackageTests
         CollectionAssert.AreEquivalent(
             new[] { $"{Executable}={HashOf("host")}", $"lib/RDCore.Web.dll={HashOf("library")}" },
             hashes.Select(file => $"{file.Key}={file.Value}").ToArray());
+    }
+
+    // on Linux and macOS a backslash is a character of a file's name: the file is not the one in the subfolder, and is not packed.
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux | OperatingSystems.OSX)]
+    public void AFileNameWithABackslash_IsAFileOfItsOwn_AndIsNotPacked()
+    {
+        var folder = DescribedFolder(new());
+        File.WriteAllText(Path.Combine(folder, "lib\\RDCore.Web.dll"), "another");
+
+        var hashes = ExtensionFileHashes.Of(folder);
+
+        Assert.AreEqual(HashOf("library"), hashes["lib/RDCore.Web.dll"]);
+        Assert.AreEqual(HashOf("another"), hashes["lib\\RDCore.Web.dll"]);
+        var manifest = ExtensionPackageManifest.Read(folder)!;
+        Assert.IsFalse(ExtensionFileHashes.Match(manifest.FileHashes, hashes));
+        File.WriteAllText(Path.Combine(folder, ExtensionPackageManifest.FileName),
+            JsonSerializer.Serialize(new { manifest.Title, manifest.Name, manifest.FileHash, FileHashes = hashes }));
+        Assert.AreEqual(ExtensionPackOutcome.ContentMismatch, ExtensionPackage.Pack(folder, Path.Combine(_folder, "package.zip")));
     }
 
     [TestMethod]

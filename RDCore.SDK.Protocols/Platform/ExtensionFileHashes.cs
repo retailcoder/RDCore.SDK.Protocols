@@ -11,6 +11,7 @@ namespace RDCore.SDK.Platform;
 /// Every file is listed, in every subfolder, the executable among them, but two at the folder's root:
 /// <see cref="ExtensionPackageManifest.FileName"/>, which holds the hashes, and <see cref="ExtensionSignature.FileName"/>, which signs it. A
 /// path is written with <c>/</c> between its folders, on every system.
+/// A backslash in a file's name, on Linux and macOS, stays one.
 /// </para>
 /// <para>
 /// A folder matches its manifest when it holds the files the manifest lists, each with its hash, and no other: a listed file that is
@@ -63,8 +64,9 @@ public static class ExtensionFileHashes
         return hashes;
     }
 
-    // a file's path relative to the extension's folder, or a zip entry's name, as the manifest writes it.
-    internal static string PathOf(string relativePath) => relativePath.Replace('\\', '/');
+    // a file's path relative to the extension's folder, as the manifest writes it. Only the system's own separator is replaced: on Linux and macOS
+    // a backslash is a character of a file's name, and a file so named is not the one in a subfolder.
+    internal static string PathOf(string relativePath) => relativePath.Replace(Path.DirectorySeparatorChar, '/');
 
     internal static string HashOf(Stream content) => Convert.ToBase64String(SHA512.HashData(content));
 }
