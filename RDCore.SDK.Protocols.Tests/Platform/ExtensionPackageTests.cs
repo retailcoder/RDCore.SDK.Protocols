@@ -51,7 +51,33 @@ public sealed class ExtensionPackageTests
     public sealed record Package(string Title = Title, string Version = "1.0.0.0", string? SdkVersion = "0.3.0", string? Rid = Rid,
         string Name = Executable, string Content = "host", string? Hash = null, bool WithExecutable = true, bool WithManifest = true,
         string? ExtraEntry = "lib/RDCore.Web.dll", bool WithFileHashes = true, bool ExtraChanged = false, string? Missing = null,
-        string? Unlisted = null, bool ExtraTwice = false);
+        string? Unlisted = null, bool ExtraTwice = false, Signer? SignedBy = null, string? Also = null, string AlsoContent = "",
+        bool ExtraIsLink = false);
+
+    /// <summary>
+    /// What signs a package to write: an invented key, or none, for a signature file that is not one.
+    /// </summary>
+    public enum Signer { InUse, Retired, Unknown, None }
+
+    private static readonly Dictionary<Signer, ECDsa> SigningKeys = new[] { Signer.InUse, Signer.Retired, Signer.Unknown }
+        .ToDictionary(signer => signer, _ => ECDsa.Create(ECCurve.NamedCurves.nistP256));
+
+    private static ExtensionSigningKey KeyOf(Signer signer, ExtensionSigningKeyState state) =>
+        new(signer.ToString(), Convert.ToBase64String(SigningKeys[signer].ExportSubjectPublicKeyInfo()), state);
+
+    private static ExtensionInstallRules Rules(params string[] allowed) => new()
+    {
+        AllowedTitles = allowed,
+        Keys = [KeyOf(Signer.InUse, ExtensionSigningKeyState.InUse), KeyOf(Signer.Retired, ExtensionSigningKeyState.Retired)],
+    };
+
+    private static string SignatureJson(Signer signer, string manifest) => signer is Signer.None
+        ? "{ \"keyId\": "
+        : JsonSerializer.Serialize(new
+        {
+            keyId = signer.ToString(),
+            signature = SigningKeys[signer].SignHash(ExtensionSignature.Digest(Encoding.UTF8.GetBytes(manifest))),
+        });
 
     private static string HashOf(string content) => Convert.ToBase64String(SHA512.HashData(Encoding.UTF8.GetBytes(content)));
 
@@ -97,15 +123,27 @@ public sealed class ExtensionPackageTests
     {
         var path = Path.Combine(_folder, $"{Guid.NewGuid():N}.zip");
         using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
-        void Add(string name, string content)
+        void Add(string name, string content, bool link = false)
         {
-            using var writer = new StreamWriter(archive.CreateEntry(name).Open());
+            var entry = archive.CreateEntry(name);
+            if (link)
+            {
+                // the Unix mode of a symbolic link, whose content is the path it leads to.
+                entry.ExternalAttributes = 0xA1FF << 16;
+            }
+
+            using var writer = new StreamWriter(entry.Open());
             writer.Write(content);
         }
 
         if (package.WithManifest)
         {
             Add(ExtensionPackageManifest.FileName, ManifestJson(package));
+        }
+
+        if (package.SignedBy is { } signer)
+        {
+            Add(ExtensionSignature.FileName, SignatureJson(signer, ManifestJson(package)));
         }
 
         if (package.WithExecutable)
@@ -115,7 +153,7 @@ public sealed class ExtensionPackageTests
 
         if (package.ExtraEntry is { } extra)
         {
-            Add(extra, "library");
+            Add(extra, "library", package.ExtraIsLink);
             if (package.ExtraTwice)
             {
                 Add(extra, "library");
@@ -125,6 +163,11 @@ public sealed class ExtensionPackageTests
         if (package.Unlisted is { } unlisted)
         {
             Add(unlisted, "unlisted");
+        }
+
+        if (package.Also is { } also)
+        {
+            Add(also, package.AlsoContent);
         }
 
         return path;
@@ -200,6 +243,112 @@ public sealed class ExtensionPackageTests
         Assert.AreEqual(refused, outcome);
         CollectionAssert.AreEqual(new[] { PlatformManifest.DefaultCoreExtension }, ExtensionsFolders());
         Assert.IsFalse(File.Exists(Path.Combine(_extensions, "escaped.txt")), "no entry is written outside the extension's folder");
+    }
+
+    /// <summary>
+    /// Whose package it is, by what is asked of it: a download by its title requires a signature, and a file does not.
+    /// </summary>
+    public static IEnumerable<object[]> Permissions =>
+    [
+        [new Package(SignedBy: Signer.InUse), Rules(), ExtensionInstallOutcome.Installed],
+        [new Package(SignedBy: Signer.InUse), Rules() with { SignatureRequired = true }, ExtensionInstallOutcome.Installed],
+        [new Package(SignedBy: Signer.Retired), Rules(Title), ExtensionInstallOutcome.SignatureKeyRetired],
+        [new Package(SignedBy: Signer.Unknown), Rules(Title), ExtensionInstallOutcome.SignatureKeyUnknown],
+        [new Package(SignedBy: Signer.None), Rules(Title), ExtensionInstallOutcome.SignatureInvalid],
+        [new Package(), Rules(Title), ExtensionInstallOutcome.Installed],
+        [new Package(), Rules(Title) with { SignatureRequired = true }, ExtensionInstallOutcome.NotSigned],
+        [new Package(), Rules("rdcore.web"), ExtensionInstallOutcome.NotAllowed],
+        [new Package(SignedBy: Signer.InUse), Rules(Title) with { Blocked = [new("rdcore.web")] }, ExtensionInstallOutcome.Blocked],
+        [new Package(), Rules(Title) with { Blocked = [new(Title, new Version(1, 0))] }, ExtensionInstallOutcome.Blocked],
+        [new Package(), Rules(Title) with { Blocked = [new(Title, new Version(1, 0, 1)), new("RDCore.Other")] }, ExtensionInstallOutcome.Installed],
+        [new Package(SignedBy: Signer.InUse), Rules() with { Title = "rdcore.web", Version = new Version(1, 0) }, ExtensionInstallOutcome.Installed],
+        [new Package(SignedBy: Signer.InUse), Rules() with { Title = "RDCore.Other" }, ExtensionInstallOutcome.NotTheOneAskedFor],
+        [new Package(SignedBy: Signer.InUse), Rules() with { Version = new Version(1, 1) }, ExtensionInstallOutcome.NotTheOneAskedFor],
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(Permissions))]
+    public void APackage_IsInstalled_WhenTheRulesLetIt(Package package, ExtensionInstallRules rules, ExtensionInstallOutcome expected)
+    {
+        var result = ExtensionPackage.Install(Zip(package), Target(), rules);
+
+        Assert.AreEqual(expected, result.Outcome);
+        Assert.AreEqual(Title, result.Manifest?.Title);
+        Assert.AreEqual(expected is ExtensionInstallOutcome.Installed, Directory.Exists(Installed()));
+    }
+
+    /// <summary>
+    /// Packages whose zip does not unzip to what is signed, or allowed: more than the manifest lists, a file twice, or another path to one.
+    /// </summary>
+    public static IEnumerable<object[]> OtherContents =>
+    [
+        [new Package(SignedBy: Signer.InUse, Also: "added.dll"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(SignedBy: Signer.InUse, Also: Executable, AlsoContent: "another host"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(SignedBy: Signer.InUse, Also: "./" + Executable, AlsoContent: "another host"), ExtensionInstallOutcome.FileHashMismatch],
+        [new Package(SignedBy: Signer.InUse, Also: "extension.manifest.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(SignedBy: Signer.InUse, Also: "Extension.Manifest.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(SignedBy: Signer.InUse, Also: "./extension.manifest.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(SignedBy: Signer.InUse, Also: "extension.signature.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(SignedBy: Signer.InUse, Also: "Extension.Signature.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(SignedBy: Signer.InUse, Also: "./extension.signature.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(Also: "./extension.signature.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
+        [new Package(Also: "Extension.Signature.json", AlsoContent: "{}"), ExtensionInstallOutcome.ContentMismatch],
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(OtherContents))]
+    public void APackageThatUnzipsToOtherFiles_IsRefused_AndTheInstalledExtensionStays(Package package, ExtensionInstallOutcome refused)
+    {
+        ExtensionPackage.Install(Zip(new(Version: "0.9.0.0", Content: "host 0.9")), Target());
+
+        var result = ExtensionPackage.Install(Zip(package), Target(), Rules(Title));
+
+        Assert.AreEqual(refused, result.Outcome);
+        Assert.AreEqual("host 0.9", File.ReadAllText(Installed(Executable)));
+        CollectionAssert.AreEqual(new[] { PlatformManifest.DefaultCoreExtension, Title }, ExtensionsFolders(), "nothing is left beside it");
+    }
+
+    [TestMethod]
+    public void AnInstall_SaysWhichPackageItWas_WhatItReplaced_AndWhatItsSignatureSays()
+    {
+        ExtensionPackage.Install(Zip(new(Version: "0.9.0.0")), Target());
+
+        var result = ExtensionPackage.Install(Zip(new(SignedBy: Signer.InUse)), Target(), Rules());
+
+        Assert.AreEqual(ExtensionInstallOutcome.Replaced, result.Outcome);
+        Assert.AreEqual(new Version(1, 0, 0, 0), result.Manifest?.Version);
+        Assert.AreEqual(new Version(0, 9, 0, 0), result.Previous?.Version);
+        Assert.AreEqual(ExtensionSignatureState.Valid, result.Signature);
+        Assert.AreEqual(ExtensionSignatureState.NotSigned, ExtensionPackage.Install(Zip(new()), Target(), Rules(Title)).Signature);
+    }
+
+    // the caller that decides on the title still has the signature checked.
+    [TestMethod]
+    public void APackageInstalledWithoutRules_HasItsSignatureChecked()
+        => Assert.AreEqual(ExtensionInstallOutcome.SignatureInvalid, ExtensionPackage.Install(Zip(new(SignedBy: Signer.None)), Target()));
+
+    // a link would lead out of the extension's folder: it is unzipped as a file that holds the link's path.
+    [TestMethod]
+    public void ALinkInAPackage_IsNotALinkOnceInstalled()
+    {
+        var result = ExtensionPackage.Install(Zip(new(ExtraIsLink: true)), Target(), Rules(Title));
+
+        Assert.AreEqual(ExtensionInstallOutcome.Installed, result.Outcome);
+        Assert.IsNull(new FileInfo(Installed("lib", "RDCore.Web.dll")).LinkTarget);
+    }
+
+    [TestMethod]
+    public void ASignedFolder_IsPackedWithItsSignature()
+    {
+        var folder = DescribedFolder(new());
+        var manifest = File.ReadAllText(Path.Combine(folder, ExtensionPackageManifest.FileName));
+        File.WriteAllText(Path.Combine(folder, ExtensionSignature.FileName), SignatureJson(Signer.InUse, manifest));
+        var zip = Path.Combine(_folder, "package.zip");
+
+        Assert.AreEqual(ExtensionPackOutcome.Packed, ExtensionPackage.Pack(folder, zip));
+
+        Assert.AreEqual(ExtensionSignatureState.Valid, ExtensionPackage.Install(zip, Target(), Rules()).Signature);
+        Assert.IsTrue(File.Exists(Installed(ExtensionSignature.FileName)), "the platform checks it again when it loads the extension");
     }
 
     // a development build's platform manifest may name no system.

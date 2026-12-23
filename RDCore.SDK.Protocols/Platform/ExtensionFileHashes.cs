@@ -8,14 +8,16 @@ namespace RDCore.SDK.Platform;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Every file is listed, in every subfolder, the executable among them; only the folder's <see cref="ExtensionPackageManifest.FileName"/>,
-/// which holds the hashes, is not. A path is written with <c>/</c> between its folders, on every system.
+/// Every file is listed, in every subfolder, the executable among them, but two at the folder's root:
+/// <see cref="ExtensionPackageManifest.FileName"/>, which holds the hashes, and <see cref="ExtensionSignature.FileName"/>, which signs it. A
+/// path is written with <c>/</c> between its folders, on every system.
 /// </para>
 /// <para>
 /// A folder matches its manifest when it holds the files the manifest lists, each with its hash, and no other: a listed file that is
 /// missing or different, a file that is not listed, and a manifest that lists none are each a mismatch. <c>rdc describe-ext</c> lists the
-/// files when it writes the manifest; <see cref="ExtensionPackage.Pack"/>, <see cref="ExtensionPackage.Install"/> and the platform, as it
-/// loads an extension, each check them.
+/// files when it writes the manifest; <see cref="ExtensionPackage.Pack"/>,
+/// <see cref="ExtensionPackage.Install(string, ExtensionTarget, ExtensionInstallRules)"/> and the platform, as it loads an extension, each
+/// check them.
 /// </para>
 /// </remarks>
 public static class ExtensionFileHashes
@@ -24,7 +26,7 @@ public static class ExtensionFileHashes
     /// The hashes of the files of an extension's folder.
     /// </summary>
     /// <param name="extensionFolder">The extension's folder.</param>
-    /// <returns>Each file but the folder's manifest, by its path relative to the folder, to its base64 SHA-512.</returns>
+    /// <returns>Each file but the folder's manifest and its signature, by its path relative to the folder, to its base64 SHA-512.</returns>
     /// <exception cref="IOException">The folder or one of its files cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder or one of its files cannot be read.</exception>
     public static IReadOnlyDictionary<string, string> Of(string extensionFolder)
@@ -51,7 +53,7 @@ public static class ExtensionFileHashes
         foreach (var file in files)
         {
             var name = PathOf(Path.GetRelativePath(extensionFolder, file));
-            if (!IsManifest(name))
+            if (name is not (ExtensionPackageManifest.FileName or ExtensionSignature.FileName))
             {
                 using var stream = File.OpenRead(file);
                 hashes[name] = HashOf(stream);
@@ -63,8 +65,6 @@ public static class ExtensionFileHashes
 
     // a file's path relative to the extension's folder, or a zip entry's name, as the manifest writes it.
     internal static string PathOf(string relativePath) => relativePath.Replace('\\', '/');
-
-    internal static bool IsManifest(string path) => string.Equals(path, ExtensionPackageManifest.FileName, StringComparison.Ordinal);
 
     internal static string HashOf(Stream content) => Convert.ToBase64String(SHA512.HashData(content));
 }

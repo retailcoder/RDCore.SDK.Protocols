@@ -73,6 +73,36 @@ public enum ExtensionInstallOutcome
     /// The installed extension of the title could not be moved out of the way: on Windows, a process runs from it.
     /// </summary>
     InUse,
+    /// <summary>
+    /// The package is not of the title or the version that was asked for (<see cref="ExtensionInstallRules.Title"/>,
+    /// <see cref="ExtensionInstallRules.Version"/>).
+    /// </summary>
+    NotTheOneAskedFor,
+    /// <summary>
+    /// The extension, or its version, is blocked (<see cref="ExtensionInstallRules.Blocked"/>).
+    /// </summary>
+    Blocked,
+    /// <summary>
+    /// The package is not signed, and must be (<see cref="ExtensionInstallRules.SignatureRequired"/>).
+    /// </summary>
+    NotSigned,
+    /// <summary>
+    /// The package is not signed, and its title is not allowed (<see cref="ExtensionInstallRules.AllowedTitles"/>).
+    /// </summary>
+    NotAllowed,
+    /// <summary>
+    /// The package's signature is not one of its manifest, or its signature file is not one (<see cref="ExtensionSignatureState.Invalid"/>).
+    /// </summary>
+    SignatureInvalid,
+    /// <summary>
+    /// The package is signed with a key the platform doesn't know (<see cref="ExtensionSignatureState.UnknownKey"/>): a later version of the
+    /// platform may.
+    /// </summary>
+    SignatureKeyUnknown,
+    /// <summary>
+    /// The package is signed with a retired key (<see cref="ExtensionSignatureState.RetiredKey"/>): the extension's publisher signs it again.
+    /// </summary>
+    SignatureKeyRetired,
 }
 
 /// <summary>
@@ -147,7 +177,8 @@ public sealed record CarriedExtensions(IReadOnlyList<ExtensionPackageManifest> C
 /// </para>
 /// <para>
 /// A folder is packed, and a package installed, only when its files are the ones its manifest lists, each with its hash, and no other
-/// (<see cref="ExtensionFileHashes"/>).
+/// (<see cref="ExtensionFileHashes"/>). A package may hold a signature of its manifest beside it, and so of all its files
+/// (<see cref="ExtensionSignature"/>).
 /// </para>
 /// <para>
 /// A folder is written whole into a <c>.partial</c> folder beside it, then moved into place. A folder that is replaced or removed is first
@@ -165,10 +196,11 @@ public static class ExtensionPackage
     private const string RemovingSuffix = ".removing";
 
     /// <summary>
-    /// Packs an extension's folder, as <c>rdc describe-ext</c> left it, into the package <see cref="Install"/> takes: the folder's files at
-    /// the zip's root, the executable marked executable for Linux and macOS.
+    /// Packs an extension's folder, as <c>rdc describe-ext</c> left it, into a package that installs: the folder's files at the
+    /// zip's root, the executable marked executable for Linux and macOS.
     /// </summary>
-    /// <param name="extensionFolder">The extension's folder: its published files and its manifest.</param>
+    /// <param name="extensionFolder">The extension's folder: its published files, its manifest, and its signature if it has one, which is packed
+    /// without being checked.</param>
     /// <param name="zip">The package's path. A file there is replaced once the package is whole.</param>
     /// <returns>What packing did, or why it did not pack: nothing is written but for <see cref="ExtensionPackOutcome.Packed"/>.</returns>
     /// <exception cref="InvalidDataException">The manifest is longer than <see cref="ExtensionPackageManifest.MaxBytes"/>, or not an
@@ -239,70 +271,96 @@ public static class ExtensionPackage
     public static ExtensionPackageManifest? ReadManifest(string zip)
     {
         using var archive = ZipFile.OpenRead(zip);
-        return ManifestOf(archive, zip);
+        return ManifestBytesOf(archive, zip) is { } content ? ExtensionPackageManifest.Parse(content, ManifestPathOf(zip)) : null;
     }
 
     /// <summary>
-    /// Installs an extension package into a platform, in place of the installed extension of its title, if there is one.
+    /// Installs an extension package of any title, signed or not, into a platform: the caller decides which titles are installed.
     /// </summary>
     /// <param name="zip">The package's path.</param>
     /// <param name="target">The platform it is installed into.</param>
     /// <param name="force">Whether a version earlier than the installed one replaces it.</param>
-    /// <returns>What the install did, or why it did not install: no extension is added or replaced but for
-    /// <see cref="ExtensionInstallOutcome.Installed"/> and <see cref="ExtensionInstallOutcome.Replaced"/>. An install that reaches
-    /// <see cref="ExtensionInstallOutcome.InUse"/> has also deleted the leftovers of earlier ones (<see cref="SweepLeftovers"/>).</returns>
+    /// <returns>What the install did, or why it did not install. A signature the package holds is checked, as by
+    /// <see cref="Install(string, ExtensionTarget, ExtensionInstallRules)"/>.</returns>
     /// <exception cref="InvalidDataException">The zip is not one, or its manifest is longer than <see cref="ExtensionPackageManifest.MaxBytes"/>
     /// or not an extension manifest.</exception>
     /// <exception cref="IOException">The zip cannot be read, or the extension's folder cannot be written.</exception>
-    public static ExtensionInstallOutcome Install(string zip, ExtensionTarget target, bool force = false)
+    public static ExtensionInstallOutcome Install(string zip, ExtensionTarget target, bool force = false) =>
+        Install(zip, target, new ExtensionInstallRules { AllowedTitles = [], Force = force }, anyTitle: true).Outcome;
+
+    /// <summary>
+    /// Installs an extension package into a platform, in place of the installed extension of its title, if there is one, when the rules let it.
+    /// </summary>
+    /// <param name="zip">The package's path.</param>
+    /// <param name="target">The platform it is installed into.</param>
+    /// <param name="rules">Which packages are installed.</param>
+    /// <returns>What the install did, or why it did not install, and the package's manifest: no extension is added or replaced but for
+    /// <see cref="ExtensionInstallOutcome.Installed"/> and <see cref="ExtensionInstallOutcome.Replaced"/>. An install that unpacks the zip
+    /// has also deleted the leftovers of earlier ones (<see cref="SweepLeftovers"/>).</returns>
+    /// <remarks>
+    /// The zip is opened once: the rules apply to the manifest whose signature is checked, and the files are checked once unpacked, against that
+    /// manifest, before they are moved into place.
+    /// </remarks>
+    /// <exception cref="InvalidDataException">The zip is not one, or its manifest is longer than <see cref="ExtensionPackageManifest.MaxBytes"/>
+    /// or not an extension manifest.</exception>
+    /// <exception cref="IOException">The zip cannot be read, or the extension's folder cannot be written.</exception>
+    public static ExtensionInstallResult Install(string zip, ExtensionTarget target, ExtensionInstallRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return Install(zip, target, rules, anyTitle: false);
+    }
+
+    private static ExtensionInstallResult Install(string zip, ExtensionTarget target, ExtensionInstallRules rules, bool anyTitle)
     {
         ArgumentNullException.ThrowIfNull(target);
         using var archive = ZipFile.OpenRead(zip);
-        if (ManifestOf(archive, zip) is not { } manifest)
+        if (ManifestBytesOf(archive, zip) is not { } manifestBytes)
         {
-            return ExtensionInstallOutcome.NotAPackage;
+            return new(ExtensionInstallOutcome.NotAPackage, null, null, ExtensionSignatureState.NotSigned);
         }
 
-        var refused = Refusal(manifest, target);
-        if (refused is { } outcome)
+        var manifest = ExtensionPackageManifest.Parse(manifestBytes, ManifestPathOf(zip));
+        var signatureBytes = archive.GetEntry(ExtensionSignature.FileName) is { } entry ? BytesOf(entry, ExtensionSignature.MaxBytes) : null;
+        var signature = ExtensionSignature.Verify(manifestBytes, signatureBytes, rules.Keys);
+        if ((Refusal(manifest, target) ?? Refusal(manifest, signature, rules, anyTitle)) is { } refused)
         {
-            return outcome;
+            return new(refused, manifest, null, signature);
         }
 
         var folder = Path.Combine(target.ExtensionsFolder, manifest.Title);
         var partial = folder + PartialSuffix;
-        if (archive.Entries.Any(entry => !IsUnder(partial, entry.FullName)))
+        if (archive.Entries.Any(file => !IsUnder(partial, file.FullName)))
         {
-            return ExtensionInstallOutcome.UnsafeEntry;
+            return new(ExtensionInstallOutcome.UnsafeEntry, manifest, null, signature);
         }
 
-        if (archive.GetEntry(manifest.Name) is not { } executable)
+        if (archive.GetEntry(manifest.Name) is null)
         {
-            return ExtensionInstallOutcome.ExecutableMissing;
+            return new(ExtensionInstallOutcome.ExecutableMissing, manifest, null, signature);
         }
 
-        if (!string.Equals(HashOf(executable), manifest.FileHash, StringComparison.Ordinal))
+        if (HoldsAFileTwice(archive))
         {
-            return ExtensionInstallOutcome.FileHashMismatch;
-        }
-
-        if (HashesOf(archive) is not { } found || !ExtensionFileHashes.Match(manifest.FileHashes, found))
-        {
-            return ExtensionInstallOutcome.ContentMismatch;
+            return new(ExtensionInstallOutcome.ContentMismatch, manifest, null, signature);
         }
 
         var installed = Directory.Exists(folder) ? ReadInstalled(folder) : null;
-        if (!force && installed?.Version is { } current && manifest.Version is { } version && version < current)
+        if (!rules.Force && installed?.Version is { } current && manifest.Version is { } version && version < current)
         {
-            return ExtensionInstallOutcome.Older;
+            return new(ExtensionInstallOutcome.Older, manifest, installed, signature);
         }
 
         SweepLeftovers(target.ExtensionsFolder);
         Directory.CreateDirectory(partial);
+        ExtensionInstallOutcome? mismatch;
         try
         {
             archive.ExtractToDirectory(partial, overwriteFiles: true);
-            MakeExecutable(Path.Combine(partial, manifest.Name));
+            mismatch = Mismatch(partial, manifest, manifestBytes, signatureBytes);
+            if (mismatch is null)
+            {
+                MakeExecutable(Path.Combine(partial, manifest.Name));
+            }
         }
         catch
         {
@@ -311,15 +369,20 @@ public static class ExtensionPackage
         }
 
         var replacing = Directory.Exists(folder);
-        if (replacing && !TryMoveAside(folder))
+        if (mismatch is null && replacing && !TryMoveAside(folder))
+        {
+            mismatch = ExtensionInstallOutcome.InUse;
+        }
+
+        if (mismatch is { } outcome)
         {
             Directory.Delete(partial, recursive: true);
-            return ExtensionInstallOutcome.InUse;
+            return new(outcome, manifest, installed, signature);
         }
 
         Directory.Move(partial, folder);
         SweepLeftovers(target.ExtensionsFolder);
-        return replacing ? ExtensionInstallOutcome.Replaced : ExtensionInstallOutcome.Installed;
+        return new(replacing ? ExtensionInstallOutcome.Replaced : ExtensionInstallOutcome.Installed, manifest, installed, signature);
     }
 
     /// <summary>
@@ -460,6 +523,58 @@ public static class ExtensionPackage
         return manifest.SdkVersion is { } sdk && sdk.IsCompatibleWith(target.Sdk) ? null : ExtensionInstallOutcome.IncompatibleSdk;
     }
 
+    private static ExtensionInstallOutcome? Refusal(ExtensionPackageManifest manifest, ExtensionSignatureState signature,
+        ExtensionInstallRules rules, bool anyTitle)
+    {
+        if ((rules.Title is { } title && !string.Equals(title, manifest.Title, StringComparison.OrdinalIgnoreCase))
+            || (rules.Version is { } version && !BlockedExtension.IsSame(version, manifest.Version)))
+        {
+            return ExtensionInstallOutcome.NotTheOneAskedFor;
+        }
+
+        if (rules.Blocked.Any(blocked => blocked.Blocks(manifest.Title, manifest.Version)))
+        {
+            return ExtensionInstallOutcome.Blocked;
+        }
+
+        return signature switch
+        {
+            ExtensionSignatureState.Valid => null,
+            ExtensionSignatureState.RetiredKey => ExtensionInstallOutcome.SignatureKeyRetired,
+            ExtensionSignatureState.UnknownKey => ExtensionInstallOutcome.SignatureKeyUnknown,
+            ExtensionSignatureState.NotSigned when rules.SignatureRequired => ExtensionInstallOutcome.NotSigned,
+            ExtensionSignatureState.NotSigned => anyTitle || rules.AllowedTitles.Contains(manifest.Title, StringComparer.Ordinal)
+                ? null
+                : ExtensionInstallOutcome.NotAllowed,
+            _ => ExtensionInstallOutcome.SignatureInvalid,
+        };
+    }
+
+    // what is on disk is what was checked: the same manifest and signature, byte for byte, and the files the manifest lists.
+    private static ExtensionInstallOutcome? Mismatch(string folder, ExtensionPackageManifest manifest, byte[] manifestBytes, byte[]? signatureBytes)
+    {
+        var found = ExtensionFileHashes.Of(folder);
+        if (!string.Equals(found.GetValueOrDefault(manifest.Name), manifest.FileHash, StringComparison.Ordinal))
+        {
+            return ExtensionInstallOutcome.FileHashMismatch;
+        }
+
+        return ExtensionFileHashes.Match(manifest.FileHashes, found)
+            && Holds(Path.Combine(folder, ExtensionPackageManifest.FileName), manifestBytes)
+            && Holds(Path.Combine(folder, ExtensionSignature.FileName), signatureBytes)
+                ? null
+                : ExtensionInstallOutcome.ContentMismatch;
+    }
+
+    // whether a file has a content; null when there must be none.
+    private static bool Holds(string path, byte[]? content)
+    {
+        var file = new FileInfo(path);
+        return content is null
+            ? !file.Exists
+            : file.Exists && file.Length == content.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(content);
+    }
+
     private static bool IsCompatible(ExtensionPackageManifest manifest, ExtensionTarget target) =>
         IsForTheSystem(manifest, target) && manifest.SdkVersion is { } sdk && sdk.IsCompatibleWith(target.Sdk);
 
@@ -487,23 +602,26 @@ public static class ExtensionPackage
                 .FirstOrDefault(folder => !IsLeftover(folder) && string.Equals(Path.GetFileName(folder), title, StringComparison.OrdinalIgnoreCase))
             : null;
 
-    private static ExtensionPackageManifest? ManifestOf(ZipArchive archive, string zip)
+    private static string ManifestPathOf(string zip) => $"{zip}!{ExtensionPackageManifest.FileName}";
+
+    private static byte[]? ManifestBytesOf(ZipArchive archive, string zip)
     {
         if (archive.GetEntry(ExtensionPackageManifest.FileName) is not { } entry)
         {
             return null;
         }
 
-        var path = $"{zip}!{ExtensionPackageManifest.FileName}";
-        if (entry.Length > ExtensionPackageManifest.MaxBytes)
-        {
-            throw ExtensionPackageManifest.TooLarge(path, entry.Length);
-        }
+        return entry.Length > ExtensionPackageManifest.MaxBytes
+            ? throw ExtensionPackageManifest.TooLarge(ManifestPathOf(zip), entry.Length)
+            : BytesOf(entry, ExtensionPackageManifest.MaxBytes);
+    }
 
+    // an entry's content, or one byte more than the most its reader takes, whatever length the zip says it has.
+    private static byte[] BytesOf(ZipArchiveEntry entry, int most)
+    {
         using var stream = entry.Open();
-        using var content = new MemoryStream();
-        stream.CopyTo(content);
-        return ExtensionPackageManifest.Parse(content.ToArray(), path);
+        var content = new byte[most + 1];
+        return content[..stream.ReadAtLeast(content, content.Length, throwOnEndOfStream: false)];
     }
 
     private static ExtensionPackageManifest? ReadInstalled(string folder)
@@ -526,25 +644,11 @@ public static class ExtensionPackage
             && path.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
-    private static string HashOf(ZipArchiveEntry entry)
+    // two entries of one name: some systems tell their cases apart, and others unzip them to one file.
+    private static bool HoldsAFileTwice(ZipArchive archive)
     {
-        using var stream = entry.Open();
-        return ExtensionFileHashes.HashOf(stream);
-    }
-
-    // the hashes of the files a zip unzips to, its manifest at its root aside; null when two entries unzip to one file.
-    private static IReadOnlyDictionary<string, string>? HashesOf(ZipArchive archive)
-    {
-        var files = archive.Entries.Where(entry => !entry.FullName.EndsWith('/') && !entry.FullName.EndsWith('\\'))
-            .Select(entry => (Name: ExtensionFileHashes.PathOf(entry.FullName), Entry: entry))
-            .Where(file => !ExtensionFileHashes.IsManifest(file.Name))
-            .ToList();
-        if (files.DistinctBy(file => file.Name, StringComparer.OrdinalIgnoreCase).Count() != files.Count)
-        {
-            return null;
-        }
-
-        return files.ToDictionary(file => file.Name, file => HashOf(file.Entry), StringComparer.Ordinal);
+        var files = archive.Entries.Select(entry => ExtensionFileHashes.PathOf(entry.FullName)).Where(name => !name.EndsWith('/')).ToList();
+        return files.Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count;
     }
 
     // a zip made on Windows records no Unix mode: the executable the platform starts is made executable by its owner, its group and others.
