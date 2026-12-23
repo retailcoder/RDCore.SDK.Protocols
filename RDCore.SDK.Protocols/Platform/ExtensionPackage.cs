@@ -196,7 +196,7 @@ public static class ExtensionPackage
     private const string RemovingSuffix = ".removing";
 
     /// <summary>
-    /// Packs an extension's folder, as <c>rdc describe-ext</c> left it, into a package that installs: the folder's files at the
+    /// Packs an extension's folder, as <c>rdc describe-ext</c> left it, into an extension package: the folder's files at the
     /// zip's root, the executable marked executable for Linux and macOS.
     /// </summary>
     /// <param name="extensionFolder">The extension's folder: its published files, its manifest, and its signature if it has one, which is packed
@@ -276,7 +276,8 @@ public static class ExtensionPackage
     }
 
     /// <summary>
-    /// Installs an extension package of any title, signed or not, into a platform: the caller decides which titles are installed.
+    /// Installs an extension package into a platform, whatever its title, and also when it is not signed: the caller decides which titles are
+    /// installed.
     /// </summary>
     /// <param name="zip">The package's path.</param>
     /// <param name="target">The platform it is installed into.</param>
@@ -284,8 +285,9 @@ public static class ExtensionPackage
     /// <returns>What the install did, or why it did not install. A signature the package holds is checked, as by
     /// <see cref="Install(string, ExtensionTarget, ExtensionInstallRules)"/>.</returns>
     /// <remarks>
-    /// New code calls <see cref="Install(string, ExtensionTarget, ExtensionInstallRules)"/>, which refuses an unsigned package by default, and a
-    /// blocked one.
+    /// This method installs unsigned packages, and blocks no extension. A package that holds a signature is refused when the signature is
+    /// invalid, or made with a retired or an unknown key. Use <see cref="Install(string, ExtensionTarget, ExtensionInstallRules)"/>, which
+    /// refuses an unsigned package unless <see cref="ExtensionInstallRules.AllowUnsigned"/> is set, and a blocked one.
     /// </remarks>
     /// <exception cref="InvalidDataException">The zip is not one, or its manifest is longer than <see cref="ExtensionPackageManifest.MaxBytes"/>
     /// or not an extension manifest.</exception>

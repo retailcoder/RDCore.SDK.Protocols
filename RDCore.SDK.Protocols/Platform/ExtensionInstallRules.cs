@@ -1,7 +1,7 @@
 namespace RDCore.SDK.Platform;
 
 /// <summary>
-/// An extension that is neither installed nor loaded, whoever signed it: one version of it, or all of them.
+/// An extension that <see cref="ExtensionInstallRules"/> refuses to install, whoever signed it: one version of it, or all of them.
 /// </summary>
 /// <param name="Title">The extension's title, in any case.</param>
 /// <param name="Version">The version that is blocked, that one only; null blocks them all.</param>
@@ -28,7 +28,7 @@ public sealed record BlockedExtension(string Title, Version? Version = null)
 /// (<see cref="ExtensionPackage.Install(string, ExtensionTarget, ExtensionInstallRules)"/>).
 /// </summary>
 /// <remarks>
-/// A package signed with a key in use is installed whatever its title. One that is not signed is refused, unless
+/// A package signed with a key in use needs no allowed title. One that is not signed is refused, unless
 /// <see cref="AllowUnsigned"/> is set and its title is allowed. One whose signature is invalid, or made with a retired or an
 /// unknown key, is never installed.
 /// </remarks>

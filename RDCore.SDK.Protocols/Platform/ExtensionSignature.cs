@@ -60,7 +60,7 @@ public static class ExtensionSignature
     /// </summary>
     public const int MaxBytes = 4 << 10;
 
-    // signed before the manifest, so that a signature the key made for anything else is never one of a manifest.
+    // signed before the manifest: it says what the signature is of.
     private static ReadOnlySpan<byte> Purpose => "RDCore extension manifest, signature format 1\n"u8;
 
     /// <summary>

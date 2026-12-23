@@ -331,7 +331,7 @@ public sealed class ExtensionPackageTests
     public void APackageInstalledWithoutRules_HasItsSignatureChecked()
         => Assert.AreEqual(ExtensionInstallOutcome.SignatureInvalid, ExtensionPackage.Install(Zip(new(SignedBy: Signer.None)), Target()));
 
-    // a link would lead out of the extension's folder: it is unzipped as a file that holds the link's path.
+    // a link entry is unzipped as a file that holds the link's path.
     [TestMethod]
     public void ALinkInAPackage_IsNotALinkOnceInstalled()
     {

@@ -1,16 +1,16 @@
 namespace RDCore.SDK.Platform;
 
 /// <summary>
-/// Whether packages signed with a key are installed, or only those installed already are loaded.
+/// Whether packages signed with a key are installed.
 /// </summary>
 public enum ExtensionSigningKeyState
 {
     /// <summary>
-    /// A package signed with the key is installed, and loaded.
+    /// A package signed with the key is installed.
     /// </summary>
     InUse,
     /// <summary>
-    /// A package signed with the key is no longer installed. An installed extension signed with it is still loaded.
+    /// A package signed with the key is not installed.
     /// </summary>
     Retired,
 }
@@ -34,12 +34,12 @@ public static class ExtensionSigningKeys
     /// </summary>
     /// <remarks>
     /// While the list is empty, every signature is by a key the platform doesn't know (<see cref="ExtensionSignatureState.UnknownKey"/>), so
-    /// no signed package is installed or loaded.
+    /// no signed package is installed.
     /// </remarks>
     public static IReadOnlyList<ExtensionSigningKey> Platform { get; } =
     [
-        // the author's public keys go here, and nowhere else, one line each:
+        // the platform's public keys go here, and nowhere else, one line each:
         // new("<id>", "<base64 of the public key>", ExtensionSigningKeyState.InUse),
-        // a key is never removed to retire it: its state becomes Retired, so that the extensions it signed still load.
+        // a key is never removed to retire it: its state becomes Retired, which tells its signatures from those of an unknown key.
     ];
 }
