@@ -53,6 +53,20 @@ public sealed record class ProgramInvocationResult
     public string ErrorCode { get; init; } = string.Empty;
 
     /// <summary>
+    /// Whether the invocation ended the program. <see langword="true"/> when it did: the program's module-level variables, <c>Static</c> locals and objects are
+    /// gone, and the next invocation finds them as the program was composed with them. <see langword="false"/> when it did not. <see langword="null"/> when the
+    /// result does not say, as one from a runtime that does not know this member; a reader must not take it to mean that the program goes on.
+    /// </summary>
+    /// <remarks>
+    /// An <c>End</c> statement ends the program, and so does code the runtime does not run (<see cref="ExecutionOutcome.NotImplemented"/>). So does a
+    /// run-time error that nothing handles in the called procedure, or in a call made with it, such as a guard, a factory or a hook. Other run-time errors of
+    /// an invocation end nothing, such as an argument that does not convert to its parameter's type, an error that <c>Class_Initialize</c> leaves unhandled as
+    /// the invocation's objects are made, or a returned value that has no JSON. <see cref="Outcome"/> is <see cref="ExecutionOutcome.RuntimeError"/> for both
+    /// kinds of error. An invocation that a <c>Stop</c> statement or a cancellation leaves <see cref="ExecutionOutcome.Interrupted"/> ends nothing.
+    /// </remarks>
+    public bool? EndedProgram { get; init; }
+
+    /// <summary>
     /// A procedure that completed and returned a value.
     /// </summary>
     /// <param name="value">The value, as JSON; <see langword="null"/> for <c>Empty</c>, <c>Null</c> and <c>Nothing</c>.</param>

@@ -36,13 +36,19 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     public const string SchemaVersion = "1.4";
 
     /// <summary>
-    /// Where the text of a project file writes the project's name (<see cref="RDCoreProject.Name"/>): the value of its <c>Name</c> member, between its quotes.
-    /// An edit of that range renames the project in its file and leaves the rest of the text as it is.
+    /// Where the text of a project file writes the project's name (<see cref="RDCoreProject.Name"/>): the value of the <c>Name</c> member of its
+    /// <c>ProjectInfo</c>, between its quotes. An edit of that range renames the project in its file and leaves the rest of the text as it is.
     /// </summary>
+    /// <remarks>
+    /// The project's name is the <c>Name</c> of its <c>ProjectInfo</c>, the only one the platform reads (<see cref="ReadAsync"/>). A <c>Name</c> member
+    /// anywhere else, beside <c>ProjectInfo</c> or in a reference, is never the project's name, so a rename that edits that range does not touch it.
+    /// The text is read as <see cref="ReferenceRangeIn"/> reads it: comments and trailing commas are skipped, and a byte order mark is not part of the text.
+    /// A text that is not valid JSON has the range of the name read before the error, and none when the error comes first.
+    /// </remarks>
     /// <param name="text">The text of a project file, as <see cref="FileName"/> is read.</param>
     /// <returns>
-    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or its object has no <c>Name</c> member whose value
-    /// is a string.
+    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or its <c>ProjectInfo</c> is missing, is not an
+    /// object or has no <c>Name</c> member with a string value.
     /// </returns>
     public static RDCore.SDK.Model.Source.SourceRange? NameRangeIn(string text)
     {
@@ -52,30 +58,16 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
         var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         try
         {
-            while (reader.Read())
-            {
-                if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && reader.ValueTextEquals(nameof(RDCoreProject.Name)))
-                {
-                    if (!reader.Read() || reader.TokenType != JsonTokenType.String)
-                    {
-                        return null;
-                    }
-
-                    return RangeOfString(text, start, bytes, reader);
-                }
-
-                if (reader.CurrentDepth >= 1 && reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
-                {
-                    reader.Skip();
-                }
-            }
+            return reader.Read() && reader.TokenType == JsonTokenType.StartObject
+                && Enter(ref reader, nameof(ProjectInfo), JsonTokenType.StartObject)
+                && Enter(ref reader, nameof(RDCoreProject.Name), JsonTokenType.String)
+                    ? RangeOfString(text, start, bytes, reader)
+                    : null;
         }
         catch (JsonException)
         {
             return null;
         }
-
-        return null;
     }
 
     /// <summary>
@@ -255,12 +247,14 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// <remarks>
     /// A list the file gives as <c>null</c> (<c>"Modules": null</c>), or a project the file gives as <c>null</c>, reads as empty, and a <c>null</c> item of a
     /// list is left out. The file is UTF-8, with or without a byte order mark; its member names are matched as <see cref="JsonSerializer"/> matches them by
-    /// default, case-sensitively, except a file entry's <c>RelativeUri</c> and <c>Super</c>, which are matched whatever their case. A file that is no JSON throws the <see cref="JsonException"/> that says where.
+    /// default, case-sensitively, except a file entry's <c>RelativeUri</c> and <c>Super</c>, which are matched whatever their case.
+    /// A file that is not JSON throws a <see cref="JsonException"/> that says where, as does one that lists a module or another file with no path
+    /// (<see cref="RDCoreModuleJsonConverter"/>, <see cref="RDCoreFileJsonConverter"/>).
     /// </remarks>
     /// <param name="stream">The file's content.</param>
     /// <param name="workspaceRoot">The workspace root the project file is at (<see cref="Uri"/>).</param>
     /// <param name="token">Cancels the read.</param>
-    /// <exception cref="JsonException">The file is no JSON, or no JSON object.</exception>
+    /// <exception cref="JsonException">The file is not JSON, or not a JSON object, or lists a module or another file with no path.</exception>
     public static async Task<ProjectFile> ReadAsync(Stream stream, string workspaceRoot, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -839,6 +833,9 @@ public record class RDCoreModule : RDCoreFile
 /// <summary>
 /// Reads an <see cref="RDCoreFile"/> from its path, or from an object with a <c>RelativeUri</c>; writes it as its path.
 /// </summary>
+/// <remarks>
+/// A file is named by its path: an entry whose path is missing, <c>null</c>, empty or blank, in either form, is refused with a <see cref="JsonException"/>.
+/// </remarks>
 public sealed class RDCoreFileJsonConverter : JsonConverter<RDCoreFile>
 {
     /// <inheritdoc/>
@@ -866,6 +863,9 @@ public sealed class RDCoreFileJsonConverter : JsonConverter<RDCoreFile>
 /// Reads an <see cref="RDCoreModule"/> from its path, or from an object with a <c>RelativeUri</c> and a <c>Super</c>; writes it as its path unless it is a
 /// document module.
 /// </summary>
+/// <remarks>
+/// A module is named by its path: an entry whose path is missing, <c>null</c>, empty or blank, in either form, is refused with a <see cref="JsonException"/>.
+/// </remarks>
 public sealed class RDCoreModuleJsonConverter : JsonConverter<RDCoreModule>
 {
     /// <inheritdoc/>
@@ -967,7 +967,7 @@ internal static class ProjectFileEntry
         extensionData = null;
         if (reader.TokenType == JsonTokenType.String)
         {
-            return reader.GetString()!;
+            return Named(reader.GetString());
         }
 
         if (reader.TokenType != JsonTokenType.StartObject)
@@ -997,8 +997,13 @@ internal static class ProjectFileEntry
         }
 
         extensionData = unknown;
-        return relativeUri;
+        return Named(relativeUri);
     }
+
+    // an entry names its file: one with no path, or a blank one, is not a file of the project.
+    private static string Named(string? relativeUri) => string.IsNullOrWhiteSpace(relativeUri)
+        ? throw new JsonException($"A file of a project has a path ({nameof(RDCoreFile.RelativeUri)}), and this one has none.")
+        : relativeUri;
 
     public static void WriteExtensionData(Utf8JsonWriter writer, IReadOnlyDictionary<string, JsonElement> extensionData)
     {

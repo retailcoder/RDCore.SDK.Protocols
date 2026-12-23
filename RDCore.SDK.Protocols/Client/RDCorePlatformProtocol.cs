@@ -193,4 +193,10 @@ public static class RDCorePlatformProtocol
     /// <see cref="Platform.Protocol.SemanticsOutlineParams"/>.
     /// </summary>
     public const string SemanticsOutline = "rdcore/semantics/outline";
+
+    /// <summary>
+    /// Asks the language server what else a key changes in a document: the closer of a deleted opener, the two halves of a string literal, the quotes to double
+    /// in a text that was put in quotes. See <see cref="Platform.Protocol.KeyEditsParams"/>.
+    /// </summary>
+    public const string KeyEdits = "rdcore/textDocument/keyEdits";
 }

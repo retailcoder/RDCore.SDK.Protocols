@@ -11,7 +11,7 @@ namespace RDCore.SDK.Workspace;
 /// A class or designer module (a <c>.cls</c>, a <c>UserForm</c>) is exported with a <c>VERSION</c>
 /// header line (<c>VERSION 1.0 CLASS</c> for a class, <c>VERSION 5.00</c> for a designer) followed by
 /// a <c>BEGIN … END</c> attribute block. A standard module has no such header and opens directly on
-/// its <c>Attribute VB_Name</c>. The <em>presence of the VERSION line</em> is the signal, independent
+/// its <c>Attribute VB_Name</c>. A <em>VERSION line at the top of the text</em> is the signal, independent
 /// of the file extension: RD-VBA determines a module's kind from its source, not from <c>.cls</c> vs
 /// <c>.bas</c>.
 /// <para>
@@ -69,31 +69,15 @@ public static partial class ModuleHeader
     }
 
     /// <summary>
-    /// Whether <paramref name="source"/> carries a module <c>VERSION</c> header: it is a class
+    /// Whether <paramref name="source"/> opens on a module <c>VERSION</c> header: it is a class
     /// or designer module. <c>null</c> when there is no source to inspect.
     /// </summary>
     /// <remarks>
-    /// The header is the file's own module's: a <c>VERSION</c> line inside a block of the file (<see cref="FileBlocks"/>) is the block's code.
+    /// The header is the first line of the text that is not blank. A <c>VERSION</c> line further down is code.
     /// </remarks>
     /// <param name="source">The raw module source, or <c>null</c> when it could not be read.</param>
     public static bool? IsClassModule(string? source)
-    {
-        if (string.IsNullOrEmpty(source))
-        {
-            return null;
-        }
-
-        var blocks = FileBlocks.Find(source);
-        for (var match = VersionHeader().Match(source); match.Success; match = match.NextMatch())
-        {
-            if (!FileBlocks.Holds(blocks, source, match.Index))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+        => string.IsNullOrEmpty(source) ? null : VersionHeader().IsMatch(source);
 
     /// <summary>
     /// Where the <c>Attribute VB_Name</c> line that names the module (<see cref="ModuleName.FromSource"/>) writes its name: the range between its quotes.
@@ -126,23 +110,34 @@ public static partial class ModuleHeader
     /// <remarks>
     /// The line follows the header: after the <c>VERSION</c> line, the <c>Object</c> lines of the controls the module uses, and the header's
     /// <c>Begin</c> … <c>End</c> block, at the <c>End</c> of its own <c>Begin</c> (a designer's block holds its controls' blocks). A module
-    /// without a <c>VERSION</c> first line has no header: its attributes go on its first line. A block whose <c>End</c> the text never writes
-    /// ends with the text, and the attributes go on its last line. Lines are split as <see cref="NameRangeOf"/> splits them.
+    /// whose first line that is not blank is not a <c>VERSION</c> line has no header: its attributes go on its first line. Blank lines before the header,
+    /// and between its parts, are passed over. A block whose <c>End</c> the text never writes ends with the text, and the attributes go on its last
+    /// line. Lines are split as <see cref="NameRangeOf"/> splits them.
     /// </remarks>
     /// <param name="source">The module file's text, or <c>null</c> when it could not be read.</param>
     /// <returns>The zero-based line; <c>0</c> for no text.</returns>
     public static int AttributesLineOf(string? source)
     {
         var lines = LinesOf(source);
-        if (lines.Length == 0 || !lines[0].TrimStart().StartsWith("VERSION ", StringComparison.OrdinalIgnoreCase))
+        var top = Array.FindIndex(lines, text => !string.IsNullOrWhiteSpace(text));
+        if (top < 0 || !lines[top].TrimStart().StartsWith("VERSION ", StringComparison.OrdinalIgnoreCase))
         {
             return 0;
         }
 
-        var line = 1;
-        while (line < lines.Length - 1 && lines[line].TrimStart().StartsWith("Object ", StringComparison.OrdinalIgnoreCase))
+        // past the Object lines, and on to the Begin of the header's block when it has one: a blank line among them is the header's.
+        var line = top + 1;
+        for (var next = line; next < lines.Length; next++)
         {
-            line++;
+            if (lines[next].TrimStart().StartsWith("Object ", StringComparison.OrdinalIgnoreCase))
+            {
+                line = next + 1;
+            }
+            else if (!string.IsNullOrWhiteSpace(lines[next]))
+            {
+                line = IsBegin(lines[next]) ? next : line;
+                break;
+            }
         }
 
         if (line < lines.Length && IsBegin(lines[line]))
@@ -263,10 +258,10 @@ public static partial class ModuleHeader
         return trimmed.StartsWith("Begin", StringComparison.OrdinalIgnoreCase) && (trimmed.Length == 5 || char.IsWhiteSpace(trimmed[5]));
     }
 
-    // the `VERSION <n>[.<n>][ CLASS]` line VBA writes as the first physical line of a class or
-    // designer module, on its own line: a line starts at the text's start or after a CR or LF, and ends before one or at the text's end, so CR LF, LF
-    // and CR alone each end it; the strict shape (digits and an optional CLASS keyword only) keeps a stray comment from matching.
-    [GeneratedRegex(@"(?<![^\r\n])[ \t]*VERSION[ \t]+[0-9]+(?:\.[0-9]+)?(?:[ \t]+CLASS)?[ \t]*(?=[\r\n]|\z)",
+    // the `VERSION <n>[.<n>][ CLASS]` line VBA writes at the top of a class or designer module, alone on the first line of the text that is not blank:
+    // only blank lines go before it, and CR LF, LF and CR alone each end a line. The strict shape (digits and an optional CLASS keyword only) keeps any
+    // other first line from matching.
+    [GeneratedRegex(@"\A(?:\s*[\r\n])?[ \t]*VERSION[ \t]+[0-9]+(?:\.[0-9]+)?(?:[ \t]+CLASS)?[ \t]*(?=[\r\n]|\z)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VersionHeader();
 

@@ -39,15 +39,9 @@ public record class SessionExecuteParams
     /// <summary>
     /// Whether the program runs under a debugger: a <c>Stop</c>, a failed <c>Debug.Assert</c> or a break does not end the request but suspends the program, and the
     /// answer is <see cref="ExecutionOutcome.Suspended"/>. It is resumed, stepped or ended by the requests of <c>rdcore/session/debug/*</c>. Without it a
-    /// <c>Stop</c> ends the run as <see cref="ExecutionOutcome.Interrupted"/>, as it always did.
+    /// <c>Stop</c> ends the run as <see cref="ExecutionOutcome.Interrupted"/>.
     /// </summary>
     public bool Debug { get; init; }
-
-    /// <summary>
-    /// Whether the entry point is a statement typed at a prompt, to be run in the session as it is. While a program waits at a stop it is run alongside the program,
-    /// which waits still - this is how its variables are read and set - and without it a run while a program waits starts the program over.
-    /// </summary>
-    public bool Immediate { get; init; }
 
     /// <summary>
     /// Whether the module is the client's own, of the runtime session and not of the project (<c>sessionModule</c> on the wire): a shell's program, which the project

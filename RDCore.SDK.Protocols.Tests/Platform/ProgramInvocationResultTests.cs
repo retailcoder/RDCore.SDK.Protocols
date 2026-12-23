@@ -46,6 +46,22 @@ public sealed class ProgramInvocationResultTests
         Assert.IsNull(ProgramInvocationResult.RuntimeError(13, "Type mismatch", "VBR00013").ErrorVerbose);
     }
 
+    // a result that does not carry the member, as a machine of an older runtime makes it, does not say whether the program ended.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WhetherTheProgramEnded_IsWrittenAndReadBack_AndIsNullWhenNothingSaysSo(bool ended)
+    {
+        var result = ProgramInvocationResult.RuntimeError(13, "Type mismatch", "VBR00013") with { EndedProgram = ended };
+
+        var back = JsonSerializer.Deserialize<ProgramInvocationResult>(JsonSerializer.Serialize(result))!;
+        var silent = JsonSerializer.Deserialize<ProgramInvocationResult>("""{"Outcome":3,"ErrorNumber":13}""")!;
+
+        Assert.AreEqual(ended, back.EndedProgram);
+        Assert.AreEqual((ExecutionOutcome.RuntimeError, 13), (silent.Outcome, silent.ErrorNumber));
+        Assert.IsNull(silent.EndedProgram);
+    }
+
     [TestMethod]
     [DataRow(ExecutionOutcome.Completed)]
     [DataRow(ExecutionOutcome.RuntimeError)]
