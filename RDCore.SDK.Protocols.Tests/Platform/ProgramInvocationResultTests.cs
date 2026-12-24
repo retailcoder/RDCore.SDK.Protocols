@@ -62,6 +62,20 @@ public sealed class ProgramInvocationResultTests
         Assert.IsNull(silent.EndedProgram);
     }
 
+    // a result that does not carry the member, as a machine of an older runtime makes it, names no refused argument.
+    [TestMethod]
+    public void TheRefusedArgument_IsWrittenAndReadBack_AndIsNullWhenNothingSaysSo()
+    {
+        var result = ProgramInvocationResult.RuntimeError(13, "Type mismatch", "VBR00013") with { RefusedArgument = "id" };
+
+        var back = JsonSerializer.Deserialize<ProgramInvocationResult>(JsonSerializer.Serialize(result))!;
+        var silent = JsonSerializer.Deserialize<ProgramInvocationResult>("""{"Outcome":3,"ErrorNumber":13}""")!;
+
+        Assert.AreEqual("id", back.RefusedArgument);
+        Assert.AreEqual((ExecutionOutcome.RuntimeError, 13), (silent.Outcome, silent.ErrorNumber));
+        Assert.IsNull(silent.RefusedArgument);
+    }
+
     [TestMethod]
     [DataRow(ExecutionOutcome.Completed)]
     [DataRow(ExecutionOutcome.RuntimeError)]

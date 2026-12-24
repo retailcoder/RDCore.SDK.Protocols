@@ -108,6 +108,55 @@ public sealed class SharedPlatformRoot(string root)
     }
 
     /// <summary>
+    /// The deployed platform a client uses: the one in use (<see cref="Current"/>) when it was built with an RDCore.SDK.Protocols compatible
+    /// with the client's, or else the newest compatible one deployed beside it. Null when there is neither, or none is in use.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A version older than the current one is deployed beside it (<see cref="MakeCurrentUnlessOlder"/>), so a client that needs the older one
+    /// finds it here, and the newer one stays current for every other program. It stays deployed until
+    /// <see cref="RemoveOldVersions"/> removes it, unless it is held (<see cref="Hold"/>).
+    /// </para>
+    /// <para>
+    /// The platform's <c>release.json</c> says what it was built with (<see cref="PlatformReleaseManifest.IsBuiltWith"/>); one that cannot be
+    /// read, or does not say, is not compatible. A current platform without a <c>release.json</c> is a development build, and is the client's
+    /// as it is; one deployed beside it is passed over.
+    /// </para>
+    /// </remarks>
+    /// <param name="protocols">
+    /// The RDCore.SDK.Protocols version the client was built with: <see cref="RDCoreSdk.Version"/>, in the RDCore.SDK.Protocols assembly.
+    /// </param>
+    public DeployedPlatform? CurrentFor(PlatformVersion protocols)
+    {
+        ArgumentNullException.ThrowIfNull(protocols);
+        var current = Current;
+        if (current is null || !File.Exists(Path.Combine(current.Root, PlatformReleaseManifest.FileName)) || IsBuiltWith(current.Root, protocols))
+        {
+            return current;
+        }
+
+        return Directory.EnumerateDirectories(Versions)
+            .Where(folder => !folder.EndsWith(PartialSuffix, StringComparison.Ordinal) && !folder.EndsWith(RemovingSuffix, StringComparison.Ordinal))
+            .Select(folder => PlatformVersion.TryParse(Path.GetFileName(folder), out var version) ? new DeployedPlatform(version, folder) : null)
+            .OfType<DeployedPlatform>()
+            .Where(deployed => IsWhole(deployed.Root) && IsBuiltWith(deployed.Root, protocols))
+            .MaxBy(deployed => deployed.Version);
+    }
+
+    // a release.json that is missing, or cannot be read, says nothing a client can rely on.
+    private static bool IsBuiltWith(string folder, PlatformVersion protocols)
+    {
+        try
+        {
+            return PlatformReleaseManifest.Read(folder)?.IsBuiltWith(protocols) == true;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// The version <c>installer.json</c> names as the one before the current one, or null when it names none.
     /// </summary>
     public PlatformVersion? Previous => PlatformVersion.TryParse(ReadState().Previous, out var previous) ? previous : null;

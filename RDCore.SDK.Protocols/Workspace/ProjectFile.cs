@@ -661,6 +661,11 @@ public sealed record class RDCoreReference : IEquatable<RDCoreReference>
     /// <summary>
     /// The identifier of the referenced type library, for a reference to one; <see langword="null"/> otherwise.
     /// </summary>
+    /// <remarks>
+    /// A project file may write it with hyphens, alone or in braces or parentheses, or as its 32 digits alone, in any letter case. It is written back with
+    /// hyphens and without braces. An empty string is read as <see langword="null"/>.
+    /// </remarks>
+    [JsonConverter(typeof(RDCoreReferenceGuidJsonConverter))]
     public Guid? Guid { get; init; }
     /// <summary>
     /// The major version of the referenced type library; <see langword="null"/> when the reference does not say.
@@ -935,6 +940,30 @@ internal sealed class RDCoreReferenceListJsonConverter : JsonConverter<RDCoreRef
     // every reference is written as an object, so that a project file the platform saves is read by every platform of the format 1.
     public override void Write(Utf8JsonWriter writer, RDCoreReference[] value, JsonSerializerOptions options)
         => JsonSerializer.Serialize(writer, value, options);
+}
+
+// the identifier of a reference's type library, in any of the forms a Guid is written in (the registry and a library description write braces); an empty
+// string is none, so the reference is to the library of its name (RD-VBAL §2.2.3.2). It is written with hyphens and no braces.
+internal sealed class RDCoreReferenceGuidJsonConverter : JsonConverter<Guid?>
+{
+    public override Guid? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            throw new JsonException($"A Guid is a string, not a {reader.TokenType}.");
+        }
+
+        var text = reader.GetString();
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        return Guid.TryParse(text, out var guid) ? guid : throw new JsonException($"\"{text}\" is no Guid.");
+    }
+
+    // the serializer writes a null itself, and calls this with a value only.
+    public override void Write(Utf8JsonWriter writer, Guid? value, JsonSerializerOptions options) => writer.WriteStringValue(value!.Value);
 }
 
 /// <summary>

@@ -109,6 +109,73 @@ public sealed class SharedPlatformRootTests
         Assert.IsTrue(SharedPlatformRoot.IsWhole(_root.VersionRoot(V("0.1.0"))));
     }
 
+    // the release.json of a platform built with these Protocols, in the folder.
+    private static void WriteRelease(string folder, string protocols) =>
+        File.WriteAllText(Path.Combine(folder, PlatformReleaseManifest.FileName),
+            $$"""{ "schema": 1, "protocols": { "package": "RDCore.SDK.Protocols", "version": "{{protocols}}" } }""");
+
+    private void DeployBuiltWith(string version, string protocols)
+    {
+        Deploy(version);
+        WriteRelease(_root.VersionRoot(V(version)), protocols);
+    }
+
+    [TestMethod]
+    [DataRow("0.6.2-alpha", DisplayName = "compatible Protocols")]
+    [DataRow(null, DisplayName = "a development build, which has no release.json")]
+    public void TheCurrentVersion_IsTheClients_WhenItSuitsIt(string? protocols)
+    {
+        DeployBuiltWith("0.6.0", "0.6.0");
+        Deploy("0.7.0");
+        if (protocols is not null)
+        {
+            WriteRelease(_root.VersionRoot(V("0.7.0")), protocols);
+        }
+
+        _root.MakeCurrentUnlessOlder(V("0.7.0"));
+
+        Assert.AreEqual(V("0.7.0"), _root.CurrentFor(V("0.6.0-alpha"))?.Version);
+    }
+
+    [TestMethod]
+    [DataRow("""{ "protocols": { "package": "RDCore.SDK.Protocols", "version": "0.3.4-alpha" } }""", DisplayName = "older Protocols")]
+    [DataRow("""{ "protocols": { "package": "RDCore.SDK.Protocols", "version": "not a version" } }""", DisplayName = "a release.json that doesn't say which")]
+    [DataRow("{", DisplayName = "a damaged release.json")]
+    public void ACurrentVersionThatDoesNotSuitTheClient_WithNoneBesideIt_IsNotTheClients(string releaseJson)
+    {
+        Deploy("0.5.0");
+        File.WriteAllText(Path.Combine(_root.VersionRoot(V("0.5.0")), PlatformReleaseManifest.FileName), releaseJson);
+        _root.MakeCurrentUnlessOlder(V("0.5.0"));
+
+        Assert.IsNull(_root.CurrentFor(V("0.6.0-alpha")));
+        Assert.AreEqual(V("0.5.0"), _root.Current?.Version);
+    }
+
+    [TestMethod]
+    public void TheNewestCompatibleVersion_BesideACurrentOneThatDoesNotSuitTheClient_IsTheClients()
+    {
+        DeployBuiltWith("0.6.0", "0.6.0");
+        DeployBuiltWith("0.6.10", "0.6.0");
+        DeployBuiltWith("0.6.9", "0.6.0");
+        DeployBuiltWith("0.7.0", "0.7.0");
+        _root.MakeCurrentUnlessOlder(V("0.7.0"));
+
+        // compatible and newer, but not whole.
+        DeployBuiltWith("0.6.12", "0.6.0");
+        File.Delete(Path.Combine(_root.VersionRoot(V("0.6.12")), "RDCore.LanguageServer", LanguageServer));
+
+        // whole, compatible and newer, but still being written, or removed.
+        foreach (var suffix in new[] { SharedPlatformRoot.PartialSuffix, SharedPlatformRoot.RemovingSuffix })
+        {
+            var unfinished = _root.VersionRoot(V("0.6.11-alpha")) + suffix;
+            WritePlatform(unfinished, "0.6.11-alpha");
+            WriteRelease(unfinished, "0.6.0");
+        }
+
+        Assert.AreEqual(new DeployedPlatform(V("0.6.10"), _root.VersionRoot(V("0.6.10"))), _root.CurrentFor(V("0.6.0-alpha")));
+        Assert.AreEqual(V("0.7.0"), _root.Current?.Version);
+    }
+
     [TestMethod]
     public void MakingTheCurrentVersionCurrentAgain_KeepsTheOneBeforeIt()
     {
