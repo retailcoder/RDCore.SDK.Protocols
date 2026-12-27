@@ -22,6 +22,17 @@ namespace RDCore.SDK.Workspace;
 public static partial class ModuleHeader
 {
     /// <summary>
+    /// The regular expression of a name as a module's source writes one (<strong>MS-VBAL §3.3.5</strong>): a letter or an underscore, then letters,
+    /// digits and underscores, where any character that is not ASCII counts as a letter. <c>État</c> and <c>lblN°</c> are names, as <c>Etat</c> is.
+    /// </summary>
+    /// <remarks>
+    /// Two characters that are not ASCII end a name, the line separators U+2028 and U+2029. The pattern has no anchor and no group: a pattern that reads a
+    /// line of a module's header or code is built with it. No name code declares begins with an underscore, but a designer writes properties that do
+    /// (<c>_ExtentX</c>).
+    /// </remarks>
+    public const string NamePattern = @"[A-Za-z_\u0080-\u2027\u202A-\uFFFF][A-Za-z0-9_\u0080-\u2027\u202A-\uFFFF]*";
+
+    /// <summary>
     /// A module's <c>Attribute VB_Name</c> line (<strong>MS-VBAL §4.2</strong>): the whole header of a new standard module's file, as the VBE exports
     /// one, and the line an edit inserts at <see cref="AttributesLineOf"/> into a module of any kind that does not name itself.
     /// </summary>
@@ -270,7 +281,7 @@ public static partial class ModuleHeader
     private static partial Regex DesignerVersionLine();
 
     // the line that opens a designer block, or a control's block inside it: Begin, then a class (VB.Form, a bare name, a {CLSID}), then a name
-    [GeneratedRegex(@"^[ \t]*Begin[ \t]+(?<class>\{[0-9A-Fa-f-]+\}|[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)"
-        + @"[ \t]+(?<name>[A-Za-z_][A-Za-z0-9_]*)[ \t]*\r?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[ \t]*Begin[ \t]+(?<class>\{[0-9A-Fa-f-]+\}|" + NamePattern + @"(?:\." + NamePattern + @")?)"
+        + @"[ \t]+(?<name>" + NamePattern + @")[ \t]*\r?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DesignerBeginLine();
 }

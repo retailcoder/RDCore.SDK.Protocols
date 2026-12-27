@@ -293,7 +293,7 @@ public static partial class FileBlocks
 
     // the modifiers, each once and in this order: a visibility, Partial, and Creatable, which only a Class takes.
     [GeneratedRegex(@"^[ \t]*(?:(?<visibility>Public|Private)[ \t]+)?(?:(?<partial>Partial)[ \t]+)?"
-        + @"(?:(?<creatable>Creatable)[ \t]+(?<kind>Class)|(?<kind>Class|Module))[ \t]+(?<name>[A-Za-z][A-Za-z0-9_]*)[ \t]*(?:'.*)?$",
+        + @"(?:(?<creatable>Creatable)[ \t]+(?<kind>Class)|(?<kind>Class|Module))[ \t]+(?<name>(?!_)" + ModuleHeader.NamePattern + @")[ \t]*(?:'.*)?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Header();
 
