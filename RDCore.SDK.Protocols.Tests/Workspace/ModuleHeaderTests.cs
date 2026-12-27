@@ -16,7 +16,7 @@ public sealed class ModuleHeaderTests
     private const string StandardModule =
         "Attribute VB_Name = \"M1\"\r\nOption Explicit\r\nPublic X As Long\r\n";
 
-    // MS-VBA and VB6 take each of the first five as the name of a control and of a variable.
+    // MS-VBA and VB6 take any character 128 to 255 of code page 1252 in a variable's name, first or later, and lblN° and lblM² as a control's name too.
     [TestMethod]
     [DataRow("lblN°", true)]
     [DataRow("lblM²", true)]
