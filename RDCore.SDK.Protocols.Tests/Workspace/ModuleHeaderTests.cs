@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Workspace;
 
@@ -14,6 +15,20 @@ public sealed class ModuleHeaderTests
 
     private const string StandardModule =
         "Attribute VB_Name = \"M1\"\r\nOption Explicit\r\nPublic X As Long\r\n";
+
+    // MS-VBA and VB6 take each of the first five as the name of a control and of a variable.
+    [TestMethod]
+    [DataRow("lblN°", true)]
+    [DataRow("lblM²", true)]
+    [DataRow("œuvre", true)]
+    [DataRow("°C", true, DisplayName = "a symbol first")]
+    [DataRow("naïve_1", true)]
+    [DataRow("1abc", false, DisplayName = "a digit first")]
+    [DataRow("lbl N", false, DisplayName = "a space")]
+    [DataRow("lbl-N", false, DisplayName = "an ASCII symbol")]
+    [DataRow("lbl\u2028N", false, DisplayName = "a Unicode line separator")]
+    public void NamePattern_IsANameAsSourceWritesOne(string text, bool isName)
+        => Assert.AreEqual(isName, Regex.IsMatch(text, $@"\A(?:{ModuleHeader.NamePattern})\z"));
 
     [TestMethod]
     [DataRow(ClassModule)]
