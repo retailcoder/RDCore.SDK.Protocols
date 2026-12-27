@@ -121,6 +121,10 @@ public sealed class ModuleHeaderTests
     [DataRow(DesignerModule, "MSForms", "UserForm", "C62A69F0-16DC-11CE-9E98-00AA00574A4F", "Form1", 1, 45, DisplayName = "a UserForm")]
     [DataRow("VERSION 5.00\r\nBegin {8BD21D10-EC42-11CE-9E0D-00AA006002F3} Report1\r\nEnd\r\n", null, null, "8BD21D10-EC42-11CE-9E0D-00AA006002F3",
         "Report1", 1, 45, DisplayName = "another ActiveX designer: its class identifier alone")]
+    [DataRow("VERSION 5.00\r\nBegin VB.Form Étang \r\nEnd\r\n", "VB", "Form", null, "Étang", 1, 14, DisplayName = "a form named with an accent")]
+    [DataRow("VERSION 5.00\r\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} Été_2 \r\nEnd\r\n", "MSForms", "UserForm",
+        "C62A69F0-16DC-11CE-9E98-00AA00574A4F", "Été_2", 1, 45, DisplayName = "a UserForm named with accents")]
+    [DataRow("VERSION 5.00\r\nBegin VB.Form แบบที่ \r\nEnd\r\n", "VB", "Form", null, "แบบที่", 1, 14, DisplayName = "a name whose letters have combining marks")]
     public void DesignerOf_IsTheClassAndNameOfTheBeginLineAfterTheHeader(
         string source, string? library, string? className, string? classId, string formName, int line, int nameColumn)
     {
@@ -141,6 +145,8 @@ public sealed class ModuleHeaderTests
     [DataRow("VERSION 5.00\r\nBegin VB.Form Broken\r\n   Caption = \"Broken\"\r\nAttribute VB_Name = \"Broken\"\r\n", null,
         DisplayName = "a block never closed")]
     [DataRow("VERSION 5.00\r\nBegin VB.Form F\r\n   Begin VB.Label L\r\n   End\r\n", null, DisplayName = "a control's End does not close the form's block")]
+    [DataRow("VERSION 5.00\r\nBegin VB.Form F\r\n   Begin Étude.Côté fraÉtat \r\n      Begin VB.Label é \r\n      End\r\n   End\r\nEnd\r\n", 6,
+        DisplayName = "past the nested blocks of controls and a library named with accents")]
     [DataRow("VERSION 5.00\rBegin VB.Form Mixed\n   Caption = \"Mixed\"\r\nEnd\r\n", 3,
         DisplayName = "lines a carriage return, a line feed or both end, as a client counts them")]
     public void DesignerOf_EndLine_IsTheEndThatClosesTheDesignerBlock(string source, int? endLine)

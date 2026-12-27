@@ -34,6 +34,17 @@ public sealed class FileBlocksTests
     }
 
     [TestMethod]
+    [DataRow("Class État ' ouvert ou fermé", "End Class", "État", FileBlockKind.Class, DisplayName = "a class")]
+    [DataRow("Module Donnée_1", "End Module", "Donnée_1", FileBlockKind.Module, DisplayName = "a module")]
+    public void ABlockNamedWithAnAccent_IsAModuleOfThatName(string header, string end, string name, FileBlockKind kind)
+    {
+        var block = Assert.ContainsSingle(FileBlocks.Find(Source(header, "Public Sub Go()", "End Sub", end)));
+
+        Assert.AreEqual((name, kind, 0, 3), (block.Name, block.Kind, block.HeaderLine, block.EndLine));
+    }
+
+    [TestMethod]
+    [DataRow(new[] { "Class _Logger", "End Class" }, DisplayName = "a name that begins with an underscore")]
     [DataRow(new[] { "Class Logger", "Public Sub Write(text)", "End Sub" }, DisplayName = "a header no end follows")]
     [DataRow(new[] { "Class Logger : x = 1", "End Class" }, DisplayName = "a header with a statement after it")]
     [DataRow(new[] { "x = Add(1, _", "Module Helpers", "End Module" }, DisplayName = "a header that continues the line before it")]
