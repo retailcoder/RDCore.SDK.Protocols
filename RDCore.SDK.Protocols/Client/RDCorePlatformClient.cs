@@ -189,7 +189,7 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
     /// </summary>
     /// <param name="request">The form's document and its text, the scale of the picture, and the pages to show.</param>
     /// <param name="token">Cancels the request.</param>
-    /// <returns>The picture, and where each control is in it.</returns>
+    /// <returns>The picture and where each control is in it, or why there is no picture.</returns>
     public Task<DesignerShowResult> DesignerShowAsync(DesignerShowParams request, CancellationToken token)
         => Send<DesignerShowParams, DesignerShowResult>(RDCorePlatformProtocol.DesignerShow, request, token);
 
@@ -198,7 +198,7 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
     /// </summary>
     /// <param name="request">The form's document and its text, and the controls.</param>
     /// <param name="token">Cancels the request.</param>
-    /// <returns>The properties the controls share, with their values.</returns>
+    /// <returns>The properties of the form, or those the controls share, with their values, or why there are none.</returns>
     public Task<DesignerPropertiesResult> DesignerPropertiesAsync(DesignerPropertiesParams request, CancellationToken token)
         => Send<DesignerPropertiesParams, DesignerPropertiesResult>(RDCorePlatformProtocol.DesignerProperties, request, token);
 
@@ -222,9 +222,13 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
     /// <summary>
     /// Asks for the procedure that handles an event of a form's control (<see cref="RDCorePlatformProtocol.DesignerHandler"/>).
     /// </summary>
-    /// <param name="request">The form's document, the control and the event.</param>
+    /// <remarks>
+    /// The request belongs to no version of the designer (<see cref="DesignerServerCapability"/>): a server that does not answer it ends it with JSON-RPC's
+    /// <c>MethodNotFound</c> (-32601).
+    /// </remarks>
+    /// <param name="request">The form's document and its text, the control and the event.</param>
     /// <param name="token">Cancels the request.</param>
-    /// <returns>Where the procedure is, or the edit that adds it.</returns>
+    /// <returns>Where the procedure is, with the edit that adds it when the module does not have it, or why there is no answer.</returns>
     public Task<DesignerHandlerResult> DesignerHandlerAsync(DesignerHandlerParams request, CancellationToken token)
         => Send<DesignerHandlerParams, DesignerHandlerResult>(RDCorePlatformProtocol.DesignerHandler, request, token);
 
