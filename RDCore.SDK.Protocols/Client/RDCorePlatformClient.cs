@@ -1,5 +1,6 @@
 using RDCore.SDK.Assistant;
 using RDCore.SDK.Platform.Protocol;
+using System.Text.Json.Nodes;
 
 namespace RDCore.SDK.Client;
 
@@ -182,6 +183,50 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
     /// </returns>
     public Task<RefactorIdentifierCheckResult> RefactorCheckIdentifierAsync(RefactorIdentifierCheckParams request, CancellationToken token)
         => Send<RefactorIdentifierCheckParams, RefactorIdentifierCheckResult>(RDCorePlatformProtocol.RefactorCheckIdentifier, request, token);
+
+    /// <summary>
+    /// Asks for the picture of a form, drawn from the text of its document (<see cref="RDCorePlatformProtocol.DesignerShow"/>).
+    /// </summary>
+    /// <param name="request">The form's document and its text, the scale of the picture, and the pages to show.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The picture, and where each control is in it.</returns>
+    public Task<DesignerShowResult> DesignerShowAsync(DesignerShowParams request, CancellationToken token)
+        => Send<DesignerShowParams, DesignerShowResult>(RDCorePlatformProtocol.DesignerShow, request, token);
+
+    /// <summary>
+    /// Asks for the properties of a form or of its controls (<see cref="RDCorePlatformProtocol.DesignerProperties"/>).
+    /// </summary>
+    /// <param name="request">The form's document and its text, and the controls.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The properties the controls share, with their values.</returns>
+    public Task<DesignerPropertiesResult> DesignerPropertiesAsync(DesignerPropertiesParams request, CancellationToken token)
+        => Send<DesignerPropertiesParams, DesignerPropertiesResult>(RDCorePlatformProtocol.DesignerProperties, request, token);
+
+    /// <summary>
+    /// Asks for the controls that can be added to a form (<see cref="RDCorePlatformProtocol.DesignerToolbox"/>).
+    /// </summary>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The toolbox: each class of control.</returns>
+    public Task<DesignerToolboxResult> DesignerToolboxAsync(CancellationToken token)
+        => Send<JsonObject, DesignerToolboxResult>(RDCorePlatformProtocol.DesignerToolbox, new JsonObject(), token);
+
+    /// <summary>
+    /// Asks for the edits of a form's document that make a change of the form, which the client applies (<see cref="RDCorePlatformProtocol.DesignerEdit"/>).
+    /// </summary>
+    /// <param name="request">The form's document and its text, and the change.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The edits of the text, or why the change is refused.</returns>
+    public Task<DesignerEditResult> DesignerEditAsync(DesignerEditParams request, CancellationToken token)
+        => Send<DesignerEditParams, DesignerEditResult>(RDCorePlatformProtocol.DesignerEdit, request, token);
+
+    /// <summary>
+    /// Asks for the procedure that handles an event of a form's control (<see cref="RDCorePlatformProtocol.DesignerHandler"/>).
+    /// </summary>
+    /// <param name="request">The form's document, the control and the event.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>Where the procedure is, or the edit that adds it.</returns>
+    public Task<DesignerHandlerResult> DesignerHandlerAsync(DesignerHandlerParams request, CancellationToken token)
+        => Send<DesignerHandlerParams, DesignerHandlerResult>(RDCorePlatformProtocol.DesignerHandler, request, token);
 
     /// <summary>
     /// Lists the tools the language server serves an assistant (<see cref="RDCorePlatformProtocol.ToolsList"/>), in the language of the client's user
