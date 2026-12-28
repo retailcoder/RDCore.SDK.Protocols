@@ -151,4 +151,22 @@ public sealed class DesignerMessagesTests
 
     [TestMethod]
     public void TheCapability_SaysItsVersion() => AssertJson(new DesignerServerCapability { Version = DesignerServerCapability.Edits }, """{"version":2}""");
+
+    [TestMethod]
+    [DataRow("Text1:Inner Inner:Outer Outer:", "Inner Outer", DisplayName = "the nearest first")]
+    [DataRow("Text1: Outer:", "", DisplayName = "directly on the form")]
+    [DataRow("Text1:Inner Outer:", "Inner", DisplayName = "a container that is not in the list")]
+    [DataRow("Text1:Inner Inner:Outer Outer:Text1", "Inner Outer", DisplayName = "parents that loop through the control")]
+    [DataRow("Text1:Inner Inner:Outer Outer:Inner", "Inner Outer", DisplayName = "parents that loop among themselves")]
+    public void TheContainersOfAControl_AreNamedTheNearestFirst(string form, string expected)
+    {
+        DesignerControl[] controls = [new DesignerControl(), .. form.Split(' ').Select(each => each.Split(':')).Select(each => new DesignerControl
+        {
+            Control = new DesignerControlName { Name = each[0] },
+            Parent = each[1].Length == 0 ? null : new DesignerControlName { Name = each[1] },
+        })];
+
+        Assert.AreEqual(expected, string.Join(' ', controls[1].ContainersIn(controls).Select(container => container.Name)));
+        Assert.IsEmpty(controls[0].ContainersIn(controls), "the form");
+    }
 }

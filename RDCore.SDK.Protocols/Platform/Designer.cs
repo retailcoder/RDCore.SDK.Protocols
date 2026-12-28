@@ -251,6 +251,24 @@ public sealed record class DesignerControl
     public bool CanResize { get; init; }
 
     /// <summary>
+    /// The controls that contain this one, such as the Frame it is in and the Frame around that one.
+    /// </summary>
+    /// <param name="controls">The controls of the form (<see cref="DesignerShowResult.Controls"/>).</param>
+    /// <returns>
+    /// Their names, the nearest first; none for the form, and for a control that is directly on it. A container that is not in
+    /// <paramref name="controls"/> is the last one named.
+    /// </returns>
+    public IEnumerable<DesignerControlName> ContainersIn(IReadOnlyList<DesignerControl> controls)
+    {
+        var named = new HashSet<DesignerControlName>();
+        for (var container = Parent; container is not null && container != Control && named.Add(container);
+            container = controls.FirstOrDefault(control => control.Control == container)?.Parent)
+        {
+            yield return container;
+        }
+    }
+
+    /// <summary>
     /// The labels of its pages, for a control that has some: a MultiPage, an SSTab.
     /// </summary>
     public IReadOnlyList<string> Pages { get; init; } = [];
