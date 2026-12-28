@@ -1,4 +1,5 @@
 using RDCore.SDK.Model.Source;
+using System.Text;
 
 namespace RDCore.SDK.Platform.Protocol;
 
@@ -416,4 +417,64 @@ public sealed record class RefactorTextEdit
     /// The text it writes; empty to delete.
     /// </summary>
     public string NewText { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The text that edits of a text leave: each edit's range replaced by what it writes.
+    /// </summary>
+    /// <param name="text">The text, its lines ended by a carriage return and a line feed, a line feed, or a carriage return.</param>
+    /// <param name="edits">
+    /// The edits, in any order, their ranges positions of <paramref name="text"/> before any edit is made (a line and a character from 0, counted in UTF-16
+    /// code units); they do not overlap (<strong>LSP 3.17</strong> §TextEdit[]). Edits that insert at the same position are written in the order they are given,
+    /// and one that replaces the text that starts there is given after them.
+    /// </param>
+    /// <returns>The text with every edit made.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="edits"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Two of the edits overlap, or an edit ends before it starts.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An edit is of a position the text does not have.</exception>
+    public static string Apply(string text, IReadOnlyList<RefactorTextEdit> edits)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(edits);
+
+        // where each line starts, and where it ends, before what ends it.
+        var lines = new List<(int Start, int End)>();
+        var start = 0;
+        for (var index = 0; index < text.Length; index++)
+        {
+            if (text[index] is '\r' or '\n')
+            {
+                lines.Add((start, index));
+                if (text[index] == '\r' && index + 1 < text.Length && text[index + 1] == '\n')
+                {
+                    index++;
+                }
+
+                start = index + 1;
+            }
+        }
+
+        lines.Add((start, text.Length));
+
+        var edited = new StringBuilder(text.Length);
+        var at = 0;
+        // the sort keeps the order of the edits that start at the same position.
+        foreach (var (from, to, newText) in edits.Select(edit => (From: OffsetOf(edit.Range.Start), To: OffsetOf(edit.Range.End), edit.NewText)).OrderBy(edit => edit.From))
+        {
+            if (from < at || to < from)
+            {
+                throw new ArgumentException("Two of the edits overlap, or an edit ends before it starts.", nameof(edits));
+            }
+
+            edited.Append(text, at, from - at).Append(newText);
+            at = to;
+        }
+
+        return edited.Append(text, at, text.Length - at).ToString();
+
+        int OffsetOf(SourcePosition position)
+            => position.Line >= 0 && position.Line < lines.Count && position.Character >= 0
+                && position.Character <= lines[position.Line].End - lines[position.Line].Start
+                ? lines[position.Line].Start + position.Character
+                : throw new ArgumentOutOfRangeException(nameof(edits), $"The text has no position {position}.");
+    }
 }
