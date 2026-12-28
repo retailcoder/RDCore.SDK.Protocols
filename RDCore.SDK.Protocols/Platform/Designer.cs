@@ -438,7 +438,7 @@ public sealed record class DesignerChoice
 
 /// <summary>
 /// The controls that can be added to a form, which the language server answers <c>rdcore/designer/toolbox</c> with
-/// (<see cref="RDCorePlatformProtocol.DesignerToolbox"/>), a request without parameters.
+/// (<see cref="RDCorePlatformProtocol.DesignerToolbox"/>), a request whose parameters are an empty object.
 /// </summary>
 public sealed record class DesignerToolboxResult
 {
