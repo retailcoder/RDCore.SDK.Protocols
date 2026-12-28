@@ -8,6 +8,10 @@ namespace RDCore.SDK.Platform.Protocol;
 /// What a language server says of the form designer it serves, in its <c>initialize</c> result: <c>capabilities.experimental.designer</c>
 /// (<see cref="RDCorePlatformProtocol.DesignerCapability"/>). One that says nothing serves none.
 /// </summary>
+/// <remarks>
+/// A server registers only the requests it answers, and any other ends with JSON-RPC's <c>MethodNotFound</c> (-32601). <c>rdcore/designer/handler</c>
+/// (<see cref="RDCorePlatformProtocol.DesignerHandler"/>) belongs to no version: a client learns by that error that it is not answered.
+/// </remarks>
 public sealed record class DesignerServerCapability
 {
     /// <summary>
@@ -21,7 +25,7 @@ public sealed record class DesignerServerCapability
     public const int Edits = 2;
 
     /// <summary>
-    /// Which of the designer's requests the language server answers: <see cref="Preview"/> or <see cref="Edits"/>. A later version answers those of the earlier ones.
+    /// The version the language server serves: <see cref="Preview"/> or <see cref="Edits"/>. A later version answers the requests of the earlier ones.
     /// </summary>
     public int Version { get; init; }
 }
@@ -109,7 +113,7 @@ public sealed record class DesignerPage
 /// </summary>
 /// <remarks>
 /// Nothing of the project runs. The request has the whole text of the form's <c>.xaml</c> document, as the editor has it. A request that a newer one for the
-/// same document replaces is not drawn.
+/// same document replaces is not drawn: it ends with LSP's <c>ContentModified</c> (-32801), and the client keeps its last picture.
 /// </remarks>
 public record class DesignerShowParams
 {
