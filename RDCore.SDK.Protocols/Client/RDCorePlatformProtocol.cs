@@ -199,4 +199,35 @@ public static class RDCorePlatformProtocol
     /// in a text that was put in quotes. See <see cref="Platform.Protocol.KeyEditsParams"/>.
     /// </summary>
     public const string KeyEdits = "rdcore/textDocument/keyEdits";
+
+    /// <summary>
+    /// The key under <c>experimental</c> of the <c>initialize</c> result that a language server serving the form designer says so with: <c>designer</c>. Its value
+    /// is a <see cref="Platform.Protocol.DesignerServerCapability"/>.
+    /// </summary>
+    public const string DesignerCapability = "designer";
+
+    /// <summary>
+    /// Asks the language server for the picture of a form and the places of its controls. See <see cref="Platform.Protocol.DesignerShowParams"/>.
+    /// </summary>
+    public const string DesignerShow = "rdcore/designer/show";
+
+    /// <summary>
+    /// Asks the language server for the properties of a form or of its controls. See <see cref="Platform.Protocol.DesignerPropertiesParams"/>.
+    /// </summary>
+    public const string DesignerProperties = "rdcore/designer/properties";
+
+    /// <summary>
+    /// Asks the language server for the controls that can be added to a form. See <see cref="Platform.Protocol.DesignerToolboxResult"/>.
+    /// </summary>
+    public const string DesignerToolbox = "rdcore/designer/toolbox";
+
+    /// <summary>
+    /// Asks the language server for the edits of a form's document that make a change of the form. See <see cref="Platform.Protocol.DesignerEditParams"/>.
+    /// </summary>
+    public const string DesignerEdit = "rdcore/designer/edit";
+
+    /// <summary>
+    /// Asks the language server for the procedure that handles an event of a form's control. See <see cref="Platform.Protocol.DesignerHandlerParams"/>.
+    /// </summary>
+    public const string DesignerHandler = "rdcore/designer/handler";
 }
