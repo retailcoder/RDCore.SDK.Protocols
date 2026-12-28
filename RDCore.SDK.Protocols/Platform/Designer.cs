@@ -394,6 +394,12 @@ public sealed record class DesignerProperty
     public string? Value { get; init; }
 
     /// <summary>
+    /// The text to show for the value, in the language of the user interface, as <c>MS Sans Serif, 8.25 pt, bold</c> for a font;
+    /// <see langword="null"/> where <see cref="Value"/> reads well as it is, or is <see langword="null"/>.
+    /// </summary>
+    public string? Display { get; init; }
+
+    /// <summary>
     /// Whether the value is the class's default.
     /// </summary>
     public bool IsDefault { get; init; }

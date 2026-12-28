@@ -86,13 +86,13 @@ public sealed class DesignerMessagesTests
             [
                 new DesignerProperty
                 {
-                    Name = "Align", Category = "Layout", Description = "Where.", Value = "1", IsDefault = true, Editor = editor,
+                    Name = "Align", Category = "Layout", Description = "Where.", Value = "1", Display = "Top", IsDefault = true, Editor = editor,
                     Choices = [new DesignerChoice { Value = "1", Label = "1 - Top" }], IsReadOnly = true,
                 },
             ],
         },
         $$$"""
-        {"properties":[{"name":"Align","category":"Layout","description":"Where.","value":"1","isDefault":true,"editor":"{{{name}}}",
+        {"properties":[{"name":"Align","category":"Layout","description":"Where.","value":"1","display":"Top","isDefault":true,"editor":"{{{name}}}",
          "choices":[{"value":"1","label":"1 - Top"}],"isReadOnly":true}],"problem":null}
         """);
 
