@@ -86,11 +86,9 @@ public sealed record class FileBlock(string Name, FileBlockKind Kind, int Header
 /// </para>
 /// <para>
 /// The modifiers come before the kind, each at most once and in this order: a visibility, <c>Public</c> or <c>Private</c>
-/// (<see cref="FileBlock.Visibility"/>), then <c>Partial</c>, then, for a <c>Class</c> block only, <c>Creatable</c>
-/// (<see cref="FileBlock.IsCreatable"/>), as in <c>Public Partial Creatable Class Name</c>. No member of <see cref="FileBlock"/> reports
-/// <c>Partial</c>: such a header starts a block like any other, and what the word makes of it is the language's to say. Keywords are read in any case. A line
-/// that writes the modifiers in another order, a modifier twice, a modifier after the kind, <c>Creatable</c> before <c>Module</c>, or another
-/// visibility (<c>Friend</c>, <c>Global</c>) is not a header.
+/// (<see cref="FileBlock.Visibility"/>), then, for a <c>Class</c> block only, <c>Creatable</c> (<see cref="FileBlock.IsCreatable"/>), as in
+/// <c>Public Creatable Class Name</c>. Keywords are read in any case. A line that writes the modifiers in another order, a modifier twice, a modifier
+/// after the kind, <c>Creatable</c> before <c>Module</c>, or any other word before the kind (<c>Friend</c>, <c>Global</c>) is not a header.
 /// </para>
 /// </remarks>
 public static partial class FileBlocks
@@ -276,8 +274,8 @@ public static partial class FileBlocks
         return lines;
     }
 
-    // the modifiers, each once and in this order: a visibility, Partial, and Creatable, which only a Class takes.
-    [GeneratedRegex(@"^[ \t]*(?:(?<visibility>Public|Private)[ \t]+)?(?:Partial[ \t]+)?"
+    // the modifiers, each once and in this order: a visibility, and Creatable, which only a Class takes.
+    [GeneratedRegex(@"^[ \t]*(?:(?<visibility>Public|Private)[ \t]+)?"
         + @"(?:(?<creatable>Creatable)[ \t]+(?<kind>Class)|(?<kind>Class|Module))[ \t]+(?<name>(?!_)" + ModuleHeader.NamePattern + @")[ \t]*(?:'.*)?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Header();
