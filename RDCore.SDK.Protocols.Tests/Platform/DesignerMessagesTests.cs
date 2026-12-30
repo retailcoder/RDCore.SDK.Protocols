@@ -69,9 +69,36 @@ public sealed class DesignerMessagesTests
              "tabIndex":3,"isTabStop":true}
           ],
           "errors": [{"range":{"start":{"line":1,"character":2},"end":{"line":1,"character":5},"isEmpty":false},"message":"wrong"}],
-          "problem": null
+          "problem": null,
+          "upgrade": null
         }
         """);
+
+    [TestMethod]
+    public void AShowAnswer_OffersTheUpgrade_WithWhatToCheck() => AssertJson(
+        new DesignerShowResult
+        {
+            Upgrade = new DesignerUpgrade
+            {
+                Notes =
+                [
+                    new DesignerUpgradeNote { Uri = new Uri("file:///c:/w/Form1.rdform"), Line = 11, Text = "this" },
+                    new DesignerUpgradeNote { Text = "that" },
+                ],
+            },
+        },
+        """
+        {"picture":null,"controls":[],"errors":[],"problem":null,
+         "upgrade":{"notes":[{"uri":"file:///c:/w/Form1.rdform","line":11,"text":"this"},{"uri":null,"line":null,"text":"that"}]}}
+        """);
+
+    [TestMethod]
+    public void APropertiesRequest_SaysTheVersionOfItsClient() => AssertJson(
+        new DesignerPropertiesParams
+        {
+            Uri = new Uri("file:///c:/w/Form1.xaml"), Text = "<Form/>", Controls = [Tabs], Version = DesignerServerCapability.Format,
+        },
+        """{"uri":"file:///c:/w/Form1.xaml","text":"<Form/>","controls":[{"name":"Tabs","index":2}],"version":4}""");
 
     [TestMethod]
     [DataRow(DesignerEditor.None, "none")]
@@ -81,6 +108,8 @@ public sealed class DesignerMessagesTests
     [DataRow(DesignerEditor.Choice, "choice")]
     [DataRow(DesignerEditor.Color, "color")]
     [DataRow(DesignerEditor.Font, "font")]
+    [DataRow(DesignerEditor.Sides, "sides")]
+    [DataRow(DesignerEditor.Picture, "picture")]
     public void AProperty_NamesItsEditor(DesignerEditor editor, string name) => AssertJson(
         new DesignerPropertiesResult
         {
@@ -88,14 +117,42 @@ public sealed class DesignerMessagesTests
             [
                 new DesignerProperty
                 {
-                    Name = "Align", Category = "Layout", Description = "Where.", Value = "1", Display = "Top", IsDefault = true, Editor = editor,
+                    Name = "Align", Category = "Layout", Description = "Where.", Value = "1", Display = "Top", IsDefault = true,
+                    IsInherited = true, Editor = editor,
                     Choices = [new DesignerChoice { Value = "1", Label = "1 - Top" }], IsReadOnly = true,
                 },
             ],
         },
         $$$"""
-        {"properties":[{"name":"Align","category":"Layout","description":"Where.","value":"1","display":"Top","isDefault":true,"editor":"{{{name}}}",
-         "choices":[{"value":"1","label":"1 - Top"}],"isReadOnly":true,"font":null}],"problem":null}
+        {"properties":[{"name":"Align","category":"Layout","description":"Where.","value":"1","display":"Top","isDefault":true,"isInherited":true,
+         "editor":"{{{name}}}","choices":[{"value":"1","label":"1 - Top"}],"isReadOnly":true,"font":null,"pictureFiles":null}],"problem":null}
+        """);
+
+    // what a client of this version reads from a later language server: "knobs" stands for an editor no version has.
+    [TestMethod]
+    public void AnEditorThisVersionDoesNotHave_ShowsItsValueOnly_AndTheOtherPropertiesAreRead()
+    {
+        var read = JsonSerializer.Deserialize<DesignerPropertiesResult>(
+            """{"properties":[{"name":"A","value":"1","editor":"knobs","knobs":{"count":2}},{"name":"B","value":"2","editor":"number"}]}""",
+            RDCorePlatformJson.Options)!;
+
+        Assert.AreEqual("A 1 None, B 2 Number", string.Join(", ", read.Properties.Select(property => $"{property.Name} {property.Value} {property.Editor}")));
+    }
+
+    [TestMethod]
+    public void APictureProperty_SaysWhichFilesItTakes_AndWhereTheyGo() => AssertJson(
+        new DesignerProperty
+        {
+            Name = "Icon", Value = "assets/app.ico", Editor = DesignerEditor.Picture,
+            PictureFiles = new DesignerPictureFiles
+            {
+                ProjectFolder = new Uri("file:///c:/w/"), CopyFolder = new Uri("file:///c:/w/assets/"), Extensions = ["ico", "cur"],
+            },
+        },
+        """
+        {"name":"Icon","category":"","description":"","value":"assets/app.ico","display":null,"isDefault":false,"isInherited":false,"editor":"picture",
+         "choices":[],"isReadOnly":false,"font":null,
+         "pictureFiles":{"projectFolder":"file:///c:/w/","copyFolder":"file:///c:/w/assets/","extensions":["ico","cur"]}}
         """);
 
     private const string BoldArial =
@@ -110,8 +167,8 @@ public sealed class DesignerMessagesTests
     public void AFontProperty_HasItsFont() => AssertJson(
         new DesignerProperty { Name = "Font", Editor = DesignerEditor.Font, Font = Font },
         $$"""
-        {"name":"Font","category":"","description":"","value":null,"display":null,"isDefault":false,"editor":"font","choices":[],"isReadOnly":false,
-         "font":{{BoldArial}}}
+        {"name":"Font","category":"","description":"","value":null,"display":null,"isDefault":false,"isInherited":false,"editor":"font","choices":[],
+         "isReadOnly":false,"font":{{BoldArial}},"pictureFiles":null}
         """);
 
     [TestMethod]
@@ -214,8 +271,12 @@ public sealed class DesignerMessagesTests
 
     [TestMethod]
     public void TheToolbox_HasEachClassWithItsDefaultSize() => AssertJson(
-        new DesignerToolboxResult { Classes = [new DesignerClass { ClassName = "Label", Label = "Label", Group = "Common", Width = 80, Height = 20, Icon = "M2 2H14V14Z" }] },
-        """{"classes":[{"className":"Label","label":"Label","group":"Common","width":80,"height":20,"icon":"M2 2H14V14Z"}]}""");
+        new DesignerToolboxResult
+        {
+            Classes = [new DesignerClass { ClassName = "Label", Label = "Label", Group = "Common", Width = 80, Height = 20, Icon = "M2 2H14V14Z" }],
+            Version = 4,
+        },
+        """{"classes":[{"className":"Label","label":"Label","group":"Common","width":80,"height":20,"icon":"M2 2H14V14Z"}],"version":4}""");
 
     [TestMethod]
     public void AClassFromAServerWithoutIcons_HasAnEmptyIcon() => Assert.AreEqual(string.Empty,
@@ -227,6 +288,8 @@ public sealed class DesignerMessagesTests
     [DataRow("""{"kind":"add","className":"Label","container":null,"page":null,"left":1,"top":2,"width":null,"height":null}""", DesignerActionKind.Add)]
     [DataRow("""{"kind":"delete","controls":[{"name":"Tabs","index":2}]}""", DesignerActionKind.Delete)]
     [DataRow("""{"kind":"set","controls":[],"property":"Caption","value":null}""", DesignerActionKind.Set)]
+    [DataRow("""{"kind":"order","controls":[{"name":"Tabs","index":2}],"toFront":true}""", DesignerActionKind.Order)]
+    [DataRow("""{"kind":"upgrade"}""", DesignerActionKind.Upgrade)]
     public void AnAction_IsReadWithTheMembersOfItsKindOnly(string json, DesignerActionKind kind)
     {
         var action = JsonSerializer.Deserialize<DesignerAction>(json, RDCorePlatformJson.Options)!;
@@ -254,6 +317,7 @@ public sealed class DesignerMessagesTests
         new DesignerHandlerResult
         {
             Uri = new Uri("file:///c:/w/Form1.rdform"),
+            Version = 7,
             Position = new SourcePosition(3, 4),
             Edit = new DesignerWorkspaceEdit
             {
@@ -264,13 +328,43 @@ public sealed class DesignerMessagesTests
             },
         },
         """
-        {"uri":"file:///c:/w/Form1.rdform","position":{"line":3,"character":4},
+        {"uri":"file:///c:/w/Form1.rdform","version":7,"position":{"line":3,"character":4},
          "edit":{"changes":{"file:///c:/w/Form1.rdform":[{"range":{"start":{"line":2,"character":0},"end":{"line":2,"character":0},"isEmpty":true},"newText":"x"}]}},
          "problem":null}
         """);
 
     [TestMethod]
-    public void TheCapability_SaysItsVersion() => AssertJson(new DesignerServerCapability { Version = DesignerServerCapability.Code }, """{"version":3}""");
+    public void TheCapability_SaysItsVersion() => AssertJson(new DesignerServerCapability { Version = DesignerServerCapability.Format }, """{"version":4}""");
+
+    // the messages of version 3, whole. A client or a server of this version reads them, and what it writes back is them again: a member it adds has a
+    // value that says nothing, and none is renamed, left out or of another type, which a client or a server of version 3 would not read.
+    [TestMethod]
+    [DataRow(typeof(DesignerShowResult), """{"picture":null,"controls":[],"errors":[],"problem":"why"}""", "upgrade: null")]
+    [DataRow(typeof(DesignerPropertiesParams), """{"uri":"file:///c:/w/A.xaml","text":"<Form/>","controls":[]}""", "version: 0")]
+    [DataRow(typeof(DesignerProperty), """
+        {"name":"Font","category":"c","description":"d","value":"v","display":"e","isDefault":true,"editor":"font","choices":[],"isReadOnly":true,"font":null}
+        """, "isInherited: false, pictureFiles: null")]
+    [DataRow(typeof(DesignerToolboxResult), """{"classes":[]}""", "version: 0")]
+    [DataRow(typeof(DesignerAction), """
+        {"kind":"set","moves":[],"className":null,"container":null,"page":null,"left":0,"top":0,"width":null,"height":null,"controls":[],
+         "property":"Left","value":"1","font":null}
+        """, "toFront: false")]
+    [DataRow(typeof(DesignerHandlerResult), """{"uri":"file:///c:/w/A.rdform","position":{"line":3,"character":4},"edit":null,"problem":null}""", "version: null")]
+    public void AMessageOfVersion3_IsReadAndWrittenAsItWas_WithMembersThatSayNothing(Type type, string json, string added)
+    {
+        var before = JsonNode.Parse(json)!.AsObject();
+
+        var message = JsonSerializer.Deserialize(json, type, RDCorePlatformJson.Options);
+        var after = JsonSerializer.SerializeToNode(message, type, RDCorePlatformJson.Options)!.AsObject();
+
+        foreach (var (name, value) in before)
+        {
+            Assert.IsTrue(after.ContainsKey(name) && JsonNode.DeepEquals(value, after[name]), name);
+        }
+
+        var others = after.Where(member => !before.ContainsKey(member.Key)).Select(member => $"{member.Key}: {member.Value?.ToJsonString() ?? "null"}");
+        Assert.AreEqual(added, string.Join(", ", others));
+    }
 
     [TestMethod]
     [DataRow("Text1:Inner Inner:Outer Outer:", "Inner Outer", DisplayName = "the nearest first")]
