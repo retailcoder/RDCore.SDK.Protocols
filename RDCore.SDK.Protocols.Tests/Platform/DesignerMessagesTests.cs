@@ -140,6 +140,16 @@ public sealed class DesignerMessagesTests
     }
 
     [TestMethod]
+    [DataRow("\"dock\"")]
+    [DataRow("99")]
+    public void AnActionThisVersionDoesNotHave_IsReadAsUnknown_AndNotAsAnother(string kind)
+    {
+        var read = JsonSerializer.Deserialize<DesignerAction>($$"""{"kind":{{kind}},"side":"left"}""", RDCorePlatformJson.Options)!;
+
+        Assert.AreEqual(DesignerActionKind.Unknown, read.Kind);
+    }
+
+    [TestMethod]
     public void APictureProperty_SaysWhichFilesItTakes_AndWhereTheyGo() => AssertJson(
         new DesignerProperty
         {

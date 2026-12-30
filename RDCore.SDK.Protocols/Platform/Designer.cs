@@ -497,28 +497,38 @@ public enum DesignerEditor
 }
 
 /// <summary>
-/// Reads and writes a <see cref="DesignerEditor"/> by name, and reads one this version does not have as <see cref="DesignerEditor.None"/>.
+/// Reads and writes an enumeration by name, and reads a name or a number this version does not have as one value of it, so that the rest of the message is read.
 /// </summary>
-internal sealed class DesignerEditorJsonConverter : JsonConverter<DesignerEditor>
+internal abstract class LenientEnumJsonConverter<TEnum>(TEnum unknown) : JsonConverter<TEnum> where TEnum : struct, Enum
 {
-    private static readonly JsonConverter<DesignerEditor> ByName =
-        (JsonConverter<DesignerEditor>)new JsonStringEnumConverter<DesignerEditor>().CreateConverter(typeof(DesignerEditor), JsonSerializerOptions.Default);
+    private static readonly JsonConverter<TEnum> ByName =
+        (JsonConverter<TEnum>)new JsonStringEnumConverter<TEnum>().CreateConverter(typeof(TEnum), JsonSerializerOptions.Default);
 
-    public override DesignerEditor Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override TEnum Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         try
         {
-            var editor = ByName.Read(ref reader, typeToConvert, options);
-            return Enum.IsDefined(editor) ? editor : DesignerEditor.None;
+            var value = ByName.Read(ref reader, typeToConvert, options);
+            return Enum.IsDefined(value) ? value : unknown;
         }
         catch (JsonException) when (reader.TokenType is JsonTokenType.String)
         {
-            return DesignerEditor.None;
+            return unknown;
         }
     }
 
-    public override void Write(Utf8JsonWriter writer, DesignerEditor value, JsonSerializerOptions options) => ByName.Write(writer, value, options);
+    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) => ByName.Write(writer, value, options);
 }
+
+/// <summary>
+/// Reads an editor this version does not have as <see cref="DesignerEditor.None"/>.
+/// </summary>
+internal sealed class DesignerEditorJsonConverter() : LenientEnumJsonConverter<DesignerEditor>(DesignerEditor.None);
+
+/// <summary>
+/// Reads an action this version does not have as <see cref="DesignerActionKind.Unknown"/>.
+/// </summary>
+internal sealed class DesignerActionKindJsonConverter() : LenientEnumJsonConverter<DesignerActionKind>(DesignerActionKind.Unknown);
 
 /// <summary>
 /// One property in a designer's list.
@@ -742,9 +752,15 @@ public sealed record class DesignerClass
 /// <remarks>
 /// Written by name on the wire (<c>"place"</c>), unlike most enumerations of the protocol.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter<DesignerActionKind>))]
+[JsonConverter(typeof(DesignerActionKindJsonConverter))]
 public enum DesignerActionKind
 {
+    /// <summary>
+    /// An action this version does not have. A language server refuses it (<see cref="DesignerEditResult.Problem"/>), and no client sends it.
+    /// </summary>
+    [JsonStringEnumMemberName("unknown")]
+    Unknown = -1,
+
     /// <summary>
     /// Moves controls, or changes their size (<see cref="DesignerAction.Moves"/>).
     /// </summary>
