@@ -246,7 +246,7 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
     /// </summary>
     /// <param name="request">The form's document and its text, the control and its new name.</param>
     /// <param name="token">Cancels the request.</param>
-    /// <returns>The edit, or why the rename is refused.</returns>
+    /// <returns>The edit, or why the rename is refused; neither when the user cancels it.</returns>
     public Task<DesignerRenameResult> DesignerRenameAsync(DesignerRenameParams request, CancellationToken token)
         => Send<DesignerRenameParams, DesignerRenameResult>(RDCorePlatformProtocol.DesignerRename, request, token);
 

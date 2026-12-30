@@ -543,6 +543,9 @@ public sealed record class DesignerProperty
     /// <summary>
     /// The value, as the document writes it; <see langword="null"/> when the controls that are selected differ.
     /// </summary>
+    /// <remarks>
+    /// A value that starts with a brace is here without the <c>{}</c> the document writes before it: <c>{draft}</c> for <c>{}{draft}</c>.
+    /// </remarks>
     public string? Value { get; init; }
 
     /// <summary>
@@ -857,6 +860,9 @@ public sealed record class DesignerAction
     /// For <see cref="DesignerActionKind.Set"/>, the value, as the document writes it; <see langword="null"/> to go back to the inherited value or the class's
     /// default, and for a property that is a font, which is set by <see cref="Font"/>.
     /// </summary>
+    /// <remarks>
+    /// A value that starts with a brace is sent as it is: the language server writes the <c>{}</c> the document needs before it.
+    /// </remarks>
     public string? Value { get; init; }
 
     /// <summary>
@@ -1049,7 +1055,7 @@ public sealed record class DesignerEvent
     public string Name { get; init; } = string.Empty;
 
     /// <summary>
-    /// When the event is raised, in the language of the user interface.
+    /// When the event is raised, in the language of the user interface or in English; empty where there is no description.
     /// </summary>
     public string Description { get; init; } = string.Empty;
 
@@ -1071,6 +1077,8 @@ public sealed record class DesignerEvent
 /// <remarks>
 /// It is the platform's own rename, with its refusals: the handlers, the uses in code and the <c>.xaml</c> document are renamed, and every element of a
 /// control array. Renaming the form renames its files, which is refused for a client that cannot rename files.
+/// Before it answers, the language server asks the user about a use that can only be found by name, as <c>o.Text1</c> where <c>o</c> is an
+/// <c>Object</c>.
 /// </remarks>
 public record class DesignerRenameParams
 {
@@ -1099,17 +1107,18 @@ public record class DesignerRenameParams
 public sealed record class DesignerRenameResult
 {
     /// <summary>
-    /// The edit, which the client applies as one change; <see langword="null"/> when the rename is refused.
+    /// The edit, which the client applies as one change; <see langword="null"/> when the rename is refused, and when the user cancels it, which leaves
+    /// <see cref="Problem"/> <see langword="null"/> too.
     /// </summary>
     public DesignerRenameEdit? Edit { get; init; }
 
     /// <summary>
-    /// The control to select once the edit is applied, under its new name; <see langword="null"/> for the form itself, and when the rename is refused.
+    /// The control to select once the edit is applied, under its new name; <see langword="null"/> for the form itself, and when there is no edit.
     /// </summary>
     public DesignerControlName? Select { get; init; }
 
     /// <summary>
-    /// Why the rename is refused, in the language of the user interface; <see langword="null"/> when it is not.
+    /// Why the rename is refused, in the language of the user interface; <see langword="null"/> when it is not, and when the user cancels it.
     /// </summary>
     public string? Problem { get; init; }
 }
@@ -1190,7 +1199,8 @@ public sealed record class DesignerDocumentVersion
     public Uri? Uri { get; init; }
 
     /// <summary>
-    /// The version of the document the edits are of, as the client said it last; <see langword="null"/> for a document the client has not opened.
+    /// The version of the document the edits are of, as the client said it last; <see langword="null"/> for a document the client has not opened,
+    /// and for the form's document when the text that was sent is not the one it has open.
     /// </summary>
     public int? Version { get; init; }
 }
@@ -1272,7 +1282,7 @@ public sealed record class DesignerNewFile
     public Uri? Uri { get; init; }
 
     /// <summary>
-    /// The whole text of the file.
+    /// The whole text of the file, which the client writes in UTF-8.
     /// </summary>
     public string Text { get; init; } = string.Empty;
 }
@@ -1283,6 +1293,7 @@ public sealed record class DesignerNewFile
 /// </summary>
 /// <remarks>
 /// It is for a client that cannot send the language server protocol's <c>workspace/didCreateFiles</c> and <c>workspace/didDeleteFiles</c>, and does what they do.
+/// The client waits for the answer before it opens a form it created.
 /// </remarks>
 public record class DesignerFilesParams
 {
