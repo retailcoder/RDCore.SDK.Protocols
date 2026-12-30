@@ -96,9 +96,9 @@ public sealed class DesignerMessagesTests
     public void APropertiesRequest_SaysTheVersionOfItsClient() => AssertJson(
         new DesignerPropertiesParams
         {
-            Uri = new Uri("file:///c:/w/Form1.xaml"), Text = "<Form/>", Controls = [Tabs], Version = DesignerServerCapability.Format,
+            Uri = new Uri("file:///c:/w/Form1.xaml"), Text = "<Form/>", Controls = [Tabs], DesignerVersion = DesignerServerCapability.Format,
         },
-        """{"uri":"file:///c:/w/Form1.xaml","text":"<Form/>","controls":[{"name":"Tabs","index":2}],"version":4}""");
+        """{"uri":"file:///c:/w/Form1.xaml","text":"<Form/>","controls":[{"name":"Tabs","index":2}],"designerVersion":4}""");
 
     [TestMethod]
     [DataRow(DesignerEditor.None, "none")]
@@ -274,9 +274,9 @@ public sealed class DesignerMessagesTests
         new DesignerToolboxResult
         {
             Classes = [new DesignerClass { ClassName = "Label", Label = "Label", Group = "Common", Width = 80, Height = 20, Icon = "M2 2H14V14Z" }],
-            Version = 4,
+            DesignerVersion = 4,
         },
-        """{"classes":[{"className":"Label","label":"Label","group":"Common","width":80,"height":20,"icon":"M2 2H14V14Z"}],"version":4}""");
+        """{"classes":[{"className":"Label","label":"Label","group":"Common","width":80,"height":20,"icon":"M2 2H14V14Z"}],"designerVersion":4}""");
 
     [TestMethod]
     public void AClassFromAServerWithoutIcons_HasAnEmptyIcon() => Assert.AreEqual(string.Empty,
@@ -340,11 +340,11 @@ public sealed class DesignerMessagesTests
     // value that says nothing, and none is renamed, left out or of another type, which a client or a server of version 3 would not read.
     [TestMethod]
     [DataRow(typeof(DesignerShowResult), """{"picture":null,"controls":[],"errors":[],"problem":"why"}""", "upgrade: null")]
-    [DataRow(typeof(DesignerPropertiesParams), """{"uri":"file:///c:/w/A.xaml","text":"<Form/>","controls":[]}""", "version: 0")]
+    [DataRow(typeof(DesignerPropertiesParams), """{"uri":"file:///c:/w/A.xaml","text":"<Form/>","controls":[]}""", "designerVersion: 0")]
     [DataRow(typeof(DesignerProperty), """
         {"name":"Font","category":"c","description":"d","value":"v","display":"e","isDefault":true,"editor":"font","choices":[],"isReadOnly":true,"font":null}
         """, "isInherited: false, pictureFiles: null")]
-    [DataRow(typeof(DesignerToolboxResult), """{"classes":[]}""", "version: 0")]
+    [DataRow(typeof(DesignerToolboxResult), """{"classes":[]}""", "designerVersion: 0")]
     [DataRow(typeof(DesignerAction), """
         {"kind":"set","moves":[],"className":null,"container":null,"page":null,"left":0,"top":0,"width":null,"height":null,"controls":[],
          "property":"Left","value":"1","font":null}

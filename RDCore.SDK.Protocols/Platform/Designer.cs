@@ -45,7 +45,7 @@ public sealed record class DesignerServerCapability
     /// answers the requests of the earlier ones.
     /// </summary>
     /// <remarks>
-    /// A client that does not see the <c>initialize</c> result reads it in <see cref="DesignerToolboxResult.Version"/>.
+    /// A client that does not see the <c>initialize</c> result reads it in <see cref="DesignerToolboxResult.DesignerVersion"/>.
     /// </remarks>
     public int Version { get; init; }
 }
@@ -398,7 +398,7 @@ public record class DesignerPropertiesParams
     /// The language server answers with the editors of that version only. It sends <see cref="DesignerEditor.Text"/> in place of a later one whose value can
     /// be typed, as <see cref="DesignerEditor.Sides"/> and <see cref="DesignerEditor.Picture"/>, and <see cref="DesignerEditor.None"/> in place of any other.
     /// </remarks>
-    public int Version { get; init; }
+    public int DesignerVersion { get; init; }
 }
 
 /// <summary>
@@ -693,7 +693,7 @@ public sealed record class DesignerToolboxResult
     /// The version of the designer the language server serves, the same as <see cref="DesignerServerCapability.Version"/>, for a client that does not see the
     /// <c>initialize</c> result; 0 from a language server of a version before <see cref="DesignerServerCapability.Format"/>.
     /// </summary>
-    public int Version { get; init; }
+    public int DesignerVersion { get; init; }
 }
 
 /// <summary>
