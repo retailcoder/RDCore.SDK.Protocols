@@ -48,24 +48,10 @@ public sealed record class FileBlock(string Name, FileBlockKind Kind, int Header
     public int? VisibilityColumn { get; init; }
 
     /// <summary>
-    /// The zero-based column of <see cref="HeaderLine"/> where the header writes <c>Partial</c>, whose seven characters start there;
-    /// <see langword="null"/> when it does not write it (<see cref="IsPartial"/> is then <see langword="false"/>).
-    /// </summary>
-    public int? PartialColumn { get; init; }
-
-    /// <summary>
     /// The zero-based column of <see cref="HeaderLine"/> where the header writes <c>Creatable</c>, whose nine characters start there;
     /// <see langword="null"/> when it does not write it (<see cref="IsCreatable"/> is then <see langword="false"/>).
     /// </summary>
     public int? CreatableColumn { get; init; }
-
-    /// <summary>
-    /// Whether the block's header writes <c>Partial</c> before its kind (<c>Partial Class Name</c>, <c>Partial Module Name</c>).
-    /// </summary>
-    /// <remarks>
-    /// This is what the header writes, and nothing more: what <c>Partial</c> makes of a module is the language's to say.
-    /// </remarks>
-    public bool IsPartial { get; init; }
 
     /// <summary>
     /// Whether the block's header writes <c>Creatable</c> before <c>Class</c> (<c>Creatable Class Name</c>); a <c>Module</c> block's never does.
@@ -100,10 +86,9 @@ public sealed record class FileBlock(string Name, FileBlockKind Kind, int Header
 /// </para>
 /// <para>
 /// The modifiers come before the kind, each at most once and in this order: a visibility, <c>Public</c> or <c>Private</c>
-/// (<see cref="FileBlock.Visibility"/>), then <c>Partial</c> (<see cref="FileBlock.IsPartial"/>), then, for a <c>Class</c> block only,
-/// <c>Creatable</c> (<see cref="FileBlock.IsCreatable"/>), as in <c>Public Partial Creatable Class Name</c>. Keywords are read in any case. A line
-/// that writes the modifiers in another order, a modifier twice, a modifier after the kind, <c>Creatable</c> before <c>Module</c>, or another
-/// visibility (<c>Friend</c>, <c>Global</c>) is not a header.
+/// (<see cref="FileBlock.Visibility"/>), then, for a <c>Class</c> block only, <c>Creatable</c> (<see cref="FileBlock.IsCreatable"/>), as in
+/// <c>Public Creatable Class Name</c>. Keywords are read in any case. A line that writes the modifiers in another order, a modifier twice, a modifier
+/// after the kind, <c>Creatable</c> before <c>Module</c>, or any other word before the kind (<c>Friend</c>, <c>Global</c>) is not a header.
 /// </para>
 /// </remarks>
 public static partial class FileBlocks
@@ -202,9 +187,7 @@ public static partial class FileBlocks
                     NameColumn = header.Groups["name"].Index,
                     KindColumn = header.Groups["kind"].Index,
                     VisibilityColumn = ColumnOf(header.Groups["visibility"]),
-                    PartialColumn = ColumnOf(header.Groups["partial"]),
                     CreatableColumn = ColumnOf(header.Groups["creatable"]),
-                    IsPartial = header.Groups["partial"].Success,
                     IsCreatable = header.Groups["creatable"].Success,
                     Visibility = VisibilityOf(header.Groups["visibility"]),
                 });
@@ -291,8 +274,8 @@ public static partial class FileBlocks
         return lines;
     }
 
-    // the modifiers, each once and in this order: a visibility, Partial, and Creatable, which only a Class takes.
-    [GeneratedRegex(@"^[ \t]*(?:(?<visibility>Public|Private)[ \t]+)?(?:(?<partial>Partial)[ \t]+)?"
+    // the modifiers, each once and in this order: a visibility, and Creatable, which only a Class takes.
+    [GeneratedRegex(@"^[ \t]*(?:(?<visibility>Public|Private)[ \t]+)?"
         + @"(?:(?<creatable>Creatable)[ \t]+(?<kind>Class)|(?<kind>Class|Module))[ \t]+(?<name>(?!_)" + ModuleHeader.NamePattern + @")[ \t]*(?:'.*)?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Header();
