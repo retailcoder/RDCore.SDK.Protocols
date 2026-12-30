@@ -66,6 +66,7 @@ public sealed class FileBlocksTests
     [DataRow("Public Class Logger", false, "Public", DisplayName = "Public")]
     [DataRow("  private   class Logger", false, "Private", DisplayName = "Private, in any case and spacing")]
     [DataRow("Private Creatable Class Logger", true, "Private", DisplayName = "a visibility, then Creatable")]
+    [DataRow("PUBLIC\tCREATABLE CLASS Logger", true, "Public", DisplayName = "all in upper case, with a tab")]
     public void TheModifiersOfAHeader_AreWhatItWrites(string header, bool isCreatable, string? visibility)
     {
         var block = FileBlocks.Find(Source(header, "End Class")).Single();
@@ -87,6 +88,7 @@ public sealed class FileBlocksTests
     [DataRow("Public Class Logger", 0, null, 7, DisplayName = "Public")]
     [DataRow("  private   class Logger", 2, null, 12, DisplayName = "Private, in any case and spacing")]
     [DataRow("Private Creatable Class Logger", 0, 8, 18, DisplayName = "a visibility, then Creatable")]
+    [DataRow("PUBLIC\tCREATABLE CLASS Logger", 0, 7, 17, DisplayName = "all in upper case, with a tab")]
     public void EachWordOfAHeader_IsWhereItIsWritten(string header, int? visibilityColumn, int? creatableColumn, int kindColumn)
     {
         var block = FileBlocks.Find(Source(header, "End Class")).Single();
