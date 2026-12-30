@@ -85,6 +85,8 @@ public static class ProjectModuleKinds
     /// <remarks>
     /// This is what <see cref="File.ReadAllText(string)"/> gives, the way the environment host and the language server read a module, so a client reads the
     /// same <c>VERSION</c> header they do: a header after a UTF-8 or UTF-16 mark is found, and the mark is no part of the text.
+    /// It is enough for that header, which is ASCII: a file that is not Unicode loses its other characters here. <see cref="ModuleFileEncoding"/> gives the
+    /// encoding its text is read and written back in.
     /// </remarks>
     /// <param name="bytes">The file's bytes.</param>
     public static string ReadText(byte[] bytes)
