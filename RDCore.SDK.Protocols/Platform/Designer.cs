@@ -561,6 +561,15 @@ public sealed record class DesignerClass
     /// The height a control of it is added with when none is given.
     /// </summary>
     public double Height { get; init; }
+
+    /// <summary>
+    /// The icon a toolbox shows beside <see cref="Label"/>: SVG path data in a box of 16 by 16, or empty for no icon.
+    /// </summary>
+    /// <remarks>
+    /// The text is the value of the <c>d</c> attribute of an SVG <c>path</c> element, without markup. A client fills it by the nonzero rule, in
+    /// the color of its own theme, and keeps the box's size and proportions. A server that sends no icons leaves this empty.
+    /// </remarks>
+    public string Icon { get; init; } = string.Empty;
 }
 
 /// <summary>
