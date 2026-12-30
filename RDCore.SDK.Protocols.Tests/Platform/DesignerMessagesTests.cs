@@ -214,8 +214,12 @@ public sealed class DesignerMessagesTests
 
     [TestMethod]
     public void TheToolbox_HasEachClassWithItsDefaultSize() => AssertJson(
-        new DesignerToolboxResult { Classes = [new DesignerClass { ClassName = "Label", Label = "Label", Group = "Common", Width = 80, Height = 20 }] },
-        """{"classes":[{"className":"Label","label":"Label","group":"Common","width":80,"height":20}]}""");
+        new DesignerToolboxResult { Classes = [new DesignerClass { ClassName = "Label", Label = "Label", Group = "Common", Width = 80, Height = 20, Icon = "M2 2H14V14Z" }] },
+        """{"classes":[{"className":"Label","label":"Label","group":"Common","width":80,"height":20,"icon":"M2 2H14V14Z"}]}""");
+
+    [TestMethod]
+    public void AClassFromAServerWithoutIcons_HasAnEmptyIcon() => Assert.AreEqual(string.Empty,
+        JsonSerializer.Deserialize<DesignerClass>("""{"className":"Label","label":"Label","group":"Common","width":80,"height":20}""", RDCorePlatformJson.Options)!.Icon);
 
     // what a client writes: the members of the action's own kind, and no other.
     [TestMethod]
