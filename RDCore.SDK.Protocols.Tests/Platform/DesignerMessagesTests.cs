@@ -50,7 +50,7 @@ public sealed class DesignerMessagesTests
                 {
                     Control = Tabs, ClassName = "MultiPage", Parent = new DesignerControlName { Name = "Box" }, Page = 0,
                     Bounds = new DesignerBounds { Left = 1, Top = 2, Width = 3, Height = 4.5 }, CanMove = true, Pages = ["A", "B"], SelectedPage = 1,
-                    Range = new SourceRange(1, 2, 3, 5), StandIn = "why",
+                    Range = new SourceRange(1, 2, 3, 5), StandIn = "why", TabIndex = 3, IsTabStop = true,
                 },
             ],
             Errors = [new DesignerError { Range = new SourceRange(1, 2, 1, 5), Message = "wrong" }],
@@ -60,11 +60,13 @@ public sealed class DesignerMessagesTests
           "picture": {"width":30,"height":15,"scale":1.5,"png":"AQID"},
           "controls": [
             {"control":null,"className":"Form","parent":null,"page":null,"bounds":{"left":0,"top":0,"width":20,"height":10},"inside":{"left":0,"top":22},
-             "range":null,"isShown":true,"isContainer":true,"canMove":false,"canResize":true,"pages":[],"selectedPage":null,"standIn":null},
+             "range":null,"isShown":true,"isContainer":true,"canMove":false,"canResize":true,"pages":[],"selectedPage":null,"standIn":null,
+             "tabIndex":null,"isTabStop":false},
             {"control":{"name":"Tabs","index":2},"className":"MultiPage","parent":{"name":"Box","index":null},"page":0,
              "bounds":{"left":1,"top":2,"width":3,"height":4.5},"inside":null,
              "range":{"start":{"line":1,"character":2},"end":{"line":3,"character":5},"isEmpty":false},
-             "isShown":false,"isContainer":false,"canMove":true,"canResize":false,"pages":["A","B"],"selectedPage":1,"standIn":"why"}
+             "isShown":false,"isContainer":false,"canMove":true,"canResize":false,"pages":["A","B"],"selectedPage":1,"standIn":"why",
+             "tabIndex":3,"isTabStop":true}
           ],
           "errors": [{"range":{"start":{"line":1,"character":2},"end":{"line":1,"character":5},"isEmpty":false},"message":"wrong"}],
           "problem": null
@@ -93,7 +95,109 @@ public sealed class DesignerMessagesTests
         },
         $$$"""
         {"properties":[{"name":"Align","category":"Layout","description":"Where.","value":"1","display":"Top","isDefault":true,"editor":"{{{name}}}",
-         "choices":[{"value":"1","label":"1 - Top"}],"isReadOnly":true}],"problem":null}
+         "choices":[{"value":"1","label":"1 - Top"}],"isReadOnly":true,"font":null}],"problem":null}
+        """);
+
+    private const string BoldArial =
+        """{"name":"Arial","size":8.25,"weight":700,"isBold":true,"isItalic":true,"isUnderline":true,"isStrikethrough":true}""";
+
+    private static readonly DesignerFont Font = new()
+    {
+        Name = "Arial", Size = 8.25, Weight = 700, IsBold = true, IsItalic = true, IsUnderline = true, IsStrikethrough = true,
+    };
+
+    [TestMethod]
+    public void AFontProperty_HasItsFont() => AssertJson(
+        new DesignerProperty { Name = "Font", Editor = DesignerEditor.Font, Font = Font },
+        $$"""
+        {"name":"Font","category":"","description":"","value":null,"display":null,"isDefault":false,"editor":"font","choices":[],"isReadOnly":false,
+         "font":{{BoldArial}}}
+        """);
+
+    [TestMethod]
+    public void AnActionThatSetsAFont_HasTheWholeFont()
+    {
+        var action = JsonSerializer.Deserialize<DesignerAction>(
+            $$"""{"kind":"set","controls":[],"property":"Font","font":{{BoldArial}}}""", RDCorePlatformJson.Options)!;
+
+        Assert.AreEqual(Font, action.Font);
+        Assert.IsNull(action.Value);
+    }
+
+    [TestMethod]
+    public void AFontWithNoWeight_IsOfNormalWeight()
+        => Assert.AreEqual(400, JsonSerializer.Deserialize<DesignerFont>("""{"name":"Arial","size":9}""", RDCorePlatformJson.Options)!.Weight);
+
+    [TestMethod]
+    public void AnEventsRequest_NamesItsControl() => AssertJson(
+        new DesignerEventsParams { Uri = new Uri("file:///c:/w/Form1.xaml"), Text = "<Form/>", Control = Tabs },
+        """{"uri":"file:///c:/w/Form1.xaml","text":"<Form/>","control":{"name":"Tabs","index":2}}""");
+
+    [TestMethod]
+    public void AnEventsAnswer_SaysWhichAreHandled() => AssertJson(
+        new DesignerEventsResult { Events = [new DesignerEvent { Name = "Click", Description = "When.", IsDefault = true, IsHandled = true }] },
+        """{"events":[{"name":"Click","description":"When.","isDefault":true,"isHandled":true}],"problem":null}""");
+
+    [TestMethod]
+    public void ARenameRequest_HasTheNewName() => AssertJson(
+        new DesignerRenameParams { Uri = new Uri("file:///c:/w/Form1.xaml"), Text = "<Form/>", NewName = "Main" },
+        """{"uri":"file:///c:/w/Form1.xaml","text":"<Form/>","control":null,"newName":"Main"}""");
+
+    // a client that applies LSP's WorkspaceEdit takes a member that is null for one of the wrong type: those of the other kind of change are left out.
+    [TestMethod]
+    public void ARenameAnswer_HasTheDocumentChangesOfLsp() => AssertJson(
+        new DesignerRenameResult
+        {
+            Select = Tabs,
+            Edit = new DesignerRenameEdit
+            {
+                DocumentChanges =
+                [
+                    new DesignerDocumentChange
+                    {
+                        Kind = DesignerDocumentChange.RenameKind, OldUri = new Uri("file:///c:/w/A.xaml"), NewUri = new Uri("file:///c:/w/B.xaml"),
+                        Options = new DesignerRenameFileOptions { Overwrite = false, IgnoreIfExists = false },
+                    },
+                    new DesignerDocumentChange
+                    {
+                        Kind = DesignerDocumentChange.RenameKind, OldUri = new Uri("file:///c:/w/A.rdform"), NewUri = new Uri("file:///c:/w/B.rdform"),
+                        Options = new DesignerRenameFileOptions { IgnoreIfExists = true },
+                    },
+                    new DesignerDocumentChange
+                    {
+                        TextDocument = new DesignerDocumentVersion { Uri = new Uri("file:///c:/w/B.xaml") },
+                        Edits = [new RefactorTextEdit { Range = new SourceRange(0, 1, 0, 2), NewText = "B" }],
+                    },
+                ],
+            },
+        },
+        """
+        {"edit":{"documentChanges":[
+           {"kind":"rename","oldUri":"file:///c:/w/A.xaml","newUri":"file:///c:/w/B.xaml","options":{"overwrite":false,"ignoreIfExists":false},"edits":[]},
+           {"kind":"rename","oldUri":"file:///c:/w/A.rdform","newUri":"file:///c:/w/B.rdform","options":{"ignoreIfExists":true},"edits":[]},
+           {"textDocument":{"uri":"file:///c:/w/B.xaml","version":null},
+            "edits":[{"range":{"start":{"line":0,"character":1},"end":{"line":0,"character":2},"isEmpty":false},"newText":"B"}]}]},
+         "select":{"name":"Tabs","index":2},"problem":null}
+        """);
+
+    [TestMethod]
+    public void ARefusedRename_HasNoEdit() => AssertJson(
+        new DesignerRenameResult { Problem = "why" }, """{"edit":null,"select":null,"problem":"why"}""");
+
+    [TestMethod]
+    public void ANewFormRequest_WithoutAName_AsksForOne() => AssertJson(
+        new DesignerNewFormParams { Folder = new Uri("file:///c:/w/") }, """{"folder":"file:///c:/w/","name":null}""");
+
+    [TestMethod]
+    public void ANewFormAnswer_HasTheFilesToCreate() => AssertJson(
+        new DesignerNewFormResult
+        {
+            Name = "Form1",
+            Files = [new DesignerNewFile { Uri = new Uri("file:///c:/w/Form1.xaml"), Text = "<Form/>" }],
+            Open = new Uri("file:///c:/w/Form1.xaml"),
+        },
+        """
+        {"name":"Form1","files":[{"uri":"file:///c:/w/Form1.xaml","text":"<Form/>"}],"open":"file:///c:/w/Form1.xaml","problem":null}
         """);
 
     [TestMethod]
@@ -150,7 +254,7 @@ public sealed class DesignerMessagesTests
         """);
 
     [TestMethod]
-    public void TheCapability_SaysItsVersion() => AssertJson(new DesignerServerCapability { Version = DesignerServerCapability.Edits }, """{"version":2}""");
+    public void TheCapability_SaysItsVersion() => AssertJson(new DesignerServerCapability { Version = DesignerServerCapability.Code }, """{"version":3}""");
 
     [TestMethod]
     [DataRow("Text1:Inner Inner:Outer Outer:", "Inner Outer", DisplayName = "the nearest first")]

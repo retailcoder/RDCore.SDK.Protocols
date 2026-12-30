@@ -223,7 +223,7 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
     /// Asks for the procedure that handles an event of a form's control (<see cref="RDCorePlatformProtocol.DesignerHandler"/>).
     /// </summary>
     /// <remarks>
-    /// The request belongs to no version of the designer (<see cref="DesignerServerCapability"/>): a server that does not answer it ends it with JSON-RPC's
+    /// A server answers it from version <see cref="DesignerServerCapability.Code"/> of the designer; one that does not answer it ends it with JSON-RPC's
     /// <c>MethodNotFound</c> (-32601).
     /// </remarks>
     /// <param name="request">The form's document and its text, the control and the event.</param>
@@ -231,6 +231,33 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
     /// <returns>Where the procedure is, with the edit that adds it when the module does not have it, or why there is no answer.</returns>
     public Task<DesignerHandlerResult> DesignerHandlerAsync(DesignerHandlerParams request, CancellationToken token)
         => Send<DesignerHandlerParams, DesignerHandlerResult>(RDCorePlatformProtocol.DesignerHandler, request, token);
+
+    /// <summary>
+    /// Asks for the events of a form or of a control of it (<see cref="RDCorePlatformProtocol.DesignerEvents"/>).
+    /// </summary>
+    /// <param name="request">The form's document and its text, and the control.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The events, each with whether the module handles it, or why there are none.</returns>
+    public Task<DesignerEventsResult> DesignerEventsAsync(DesignerEventsParams request, CancellationToken token)
+        => Send<DesignerEventsParams, DesignerEventsResult>(RDCorePlatformProtocol.DesignerEvents, request, token);
+
+    /// <summary>
+    /// Asks for the edit that renames a form or a control of it, which the client applies (<see cref="RDCorePlatformProtocol.DesignerRename"/>).
+    /// </summary>
+    /// <param name="request">The form's document and its text, the control and its new name.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The edit, or why the rename is refused.</returns>
+    public Task<DesignerRenameResult> DesignerRenameAsync(DesignerRenameParams request, CancellationToken token)
+        => Send<DesignerRenameParams, DesignerRenameResult>(RDCorePlatformProtocol.DesignerRename, request, token);
+
+    /// <summary>
+    /// Asks for the files of a new form, which the client creates, or for a name for one (<see cref="RDCorePlatformProtocol.DesignerNewForm"/>).
+    /// </summary>
+    /// <param name="request">The folder the form goes in, and its name; no name to be proposed one.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The name and the files of the form, or why there is no form of that name.</returns>
+    public Task<DesignerNewFormResult> DesignerNewFormAsync(DesignerNewFormParams request, CancellationToken token)
+        => Send<DesignerNewFormParams, DesignerNewFormResult>(RDCorePlatformProtocol.DesignerNewForm, request, token);
 
     /// <summary>
     /// Lists the tools the language server serves an assistant (<see cref="RDCorePlatformProtocol.ToolsList"/>), in the language of the client's user
