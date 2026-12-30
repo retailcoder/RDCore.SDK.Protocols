@@ -201,6 +201,18 @@ public sealed class DesignerMessagesTests
         """);
 
     [TestMethod]
+    public void AFilesRequest_HasTheFilesCreatedAndDeleted() => AssertJson(
+        new DesignerFilesParams { Created = [new Uri("file:///c:/w/A.xaml"), new Uri("file:///c:/w/A.rdform")], Deleted = [new Uri("file:///c:/w/B.xaml")] },
+        """{"created":["file:///c:/w/A.xaml","file:///c:/w/A.rdform"],"deleted":["file:///c:/w/B.xaml"]}""");
+
+    [TestMethod]
+    public void AFilesAnswer_HasAProblemOrNone()
+    {
+        AssertJson(new DesignerFilesResult(), """{"problem":null}""");
+        AssertJson(new DesignerFilesResult { Problem = "why" }, """{"problem":"why"}""");
+    }
+
+    [TestMethod]
     public void TheToolbox_HasEachClassWithItsDefaultSize() => AssertJson(
         new DesignerToolboxResult { Classes = [new DesignerClass { ClassName = "Label", Label = "Label", Group = "Common", Width = 80, Height = 20 }] },
         """{"classes":[{"className":"Label","label":"Label","group":"Common","width":80,"height":20}]}""");

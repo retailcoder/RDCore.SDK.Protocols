@@ -245,4 +245,9 @@ public static class RDCorePlatformProtocol
     /// Asks the language server for the files of a new form, or for a name for one. See <see cref="Platform.Protocol.DesignerNewFormParams"/>.
     /// </summary>
     public const string DesignerNewForm = "rdcore/designer/newForm";
+
+    /// <summary>
+    /// Tells the language server of the files a client has created and deleted. See <see cref="Platform.Protocol.DesignerFilesParams"/>.
+    /// </summary>
+    public const string DesignerFiles = "rdcore/designer/files";
 }

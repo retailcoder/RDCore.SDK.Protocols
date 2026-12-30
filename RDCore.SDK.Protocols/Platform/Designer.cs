@@ -26,7 +26,7 @@ public sealed record class DesignerServerCapability
 
     /// <summary>
     /// The version of a language server whose designer reaches the code: <c>rdcore/designer/handler</c>, <c>rdcore/designer/events</c>,
-    /// <c>rdcore/designer/rename</c> and <c>rdcore/designer/newForm</c>. It says <see cref="DesignerControl.TabIndex"/>,
+    /// <c>rdcore/designer/rename</c>, <c>rdcore/designer/newForm</c> and <c>rdcore/designer/files</c>. It says <see cref="DesignerControl.TabIndex"/>,
     /// <see cref="DesignerControl.IsTabStop"/> and <see cref="DesignerProperty.Font"/>, and takes <see cref="DesignerAction.Font"/>.
     /// </summary>
     public const int Code = 3;
@@ -1070,4 +1070,35 @@ public sealed record class DesignerNewFile
     /// The whole text of the file.
     /// </summary>
     public string Text { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Request <c>rdcore/designer/files</c> (<see cref="RDCorePlatformProtocol.DesignerFiles"/>): tells the language server of the files a client has created
+/// and deleted, as the ones of a <see cref="DesignerNewFormResult"/>, answered a <see cref="DesignerFilesResult"/>.
+/// </summary>
+/// <remarks>
+/// It is for a client that cannot send the language server protocol's <c>workspace/didCreateFiles</c> and <c>workspace/didDeleteFiles</c>, and does what they do.
+/// </remarks>
+public record class DesignerFilesParams
+{
+    /// <summary>
+    /// The addresses of the files that were created; empty when none was.
+    /// </summary>
+    public IReadOnlyList<Uri> Created { get; init; } = [];
+
+    /// <summary>
+    /// The addresses of the files that were deleted; empty when none was.
+    /// </summary>
+    public IReadOnlyList<Uri> Deleted { get; init; } = [];
+}
+
+/// <summary>
+/// The answer to <see cref="DesignerFilesParams"/>.
+/// </summary>
+public sealed record class DesignerFilesResult
+{
+    /// <summary>
+    /// Why the project could not be updated, in the language of the user interface; <see langword="null"/> when it was, or when it had nothing to change.
+    /// </summary>
+    public string? Problem { get; init; }
 }

@@ -27,10 +27,12 @@ public sealed class RDCorePlatformClientDesignerTests
         await client.DesignerEventsAsync(new DesignerEventsParams { Uri = Form, Text = "e" }, CancellationToken.None);
         await client.DesignerRenameAsync(new DesignerRenameParams { Uri = Form, Text = "f" }, CancellationToken.None);
         await client.DesignerNewFormAsync(new DesignerNewFormParams { Folder = Form }, CancellationToken.None);
+        await client.DesignerFilesAsync(new DesignerFilesParams { Created = [Form] }, CancellationToken.None);
 
         Assert.AreEqual(
             "rdcore/designer/show a, rdcore/designer/properties b, rdcore/designer/toolbox {}, rdcore/designer/edit c, rdcore/designer/handler d, "
-            + "rdcore/designer/events e, rdcore/designer/rename f, rdcore/designer/newForm {\"folder\":\"file:///c:/w/Form1.xaml\",\"name\":null}",
+            + "rdcore/designer/events e, rdcore/designer/rename f, rdcore/designer/newForm {\"folder\":\"file:///c:/w/Form1.xaml\",\"name\":null}, "
+            + "rdcore/designer/files {\"created\":[\"file:///c:/w/Form1.xaml\"],\"deleted\":[]}",
             string.Join(", ", channel.Sent));
     }
 

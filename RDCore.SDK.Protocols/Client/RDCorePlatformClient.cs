@@ -260,6 +260,18 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
         => Send<DesignerNewFormParams, DesignerNewFormResult>(RDCorePlatformProtocol.DesignerNewForm, request, token);
 
     /// <summary>
+    /// Tells the server of the files the client has created and deleted, for the project to list them or not (<see cref="RDCorePlatformProtocol.DesignerFiles"/>).
+    /// </summary>
+    /// <remarks>
+    /// A client that sends the language server protocol's <c>workspace/didCreateFiles</c> and <c>workspace/didDeleteFiles</c> sends those instead.
+    /// </remarks>
+    /// <param name="request">The files that were created and the ones that were deleted.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>Why the project could not be updated, if it could not.</returns>
+    public Task<DesignerFilesResult> DesignerFilesAsync(DesignerFilesParams request, CancellationToken token)
+        => Send<DesignerFilesParams, DesignerFilesResult>(RDCorePlatformProtocol.DesignerFiles, request, token);
+
+    /// <summary>
     /// Lists the tools the language server serves an assistant (<see cref="RDCorePlatformProtocol.ToolsList"/>), in the language of the client's user
     /// interface.
     /// </summary>
