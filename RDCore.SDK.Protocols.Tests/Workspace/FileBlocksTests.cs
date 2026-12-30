@@ -58,57 +58,49 @@ public sealed class FileBlocksTests
         => CollectionAssert.AreEqual(new[] { new FileBlock("Outer", FileBlockKind.Class, 0, 2) { NameColumn = 6, KindColumn = 0 } },
             FileBlocks.Find(Source("Class Outer", "Class Inner", "End Class", "End Class")).ToArray());
 
-    // the modifiers before the kind, each at most once and in their one order, say what the header writes: a visibility, Partial, and Creatable; a
-    // header that states none has none. The block's end is its kind's, as a plain block's is, and its name is where the header writes it, after them.
+    // the modifiers before the kind, each at most once and in their one order, say what the header writes: a visibility and Creatable; a header that
+    // states none has none. One that writes Partial starts a block like any other, and no member of the block says so. The block's end is its kind's, as a plain block's is, and its name is where the header writes it, after them.
     [TestMethod]
-    [DataRow("Class Logger", false, false, null, DisplayName = "no modifier")]
-    [DataRow("Partial Class Logger ' its generated part", true, false, null, DisplayName = "Partial")]
-    [DataRow("Creatable Class Logger", false, true, null, DisplayName = "Creatable")]
-    [DataRow("Public Class Logger", false, false, "Public", DisplayName = "Public")]
-    [DataRow("  private   class Logger", false, false, "Private", DisplayName = "Private, in any case and spacing")]
-    [DataRow("Public Partial Class Logger", true, false, "Public", DisplayName = "a visibility, then Partial")]
-    [DataRow("Private Creatable Class Logger", false, true, "Private", DisplayName = "a visibility, then Creatable")]
-    [DataRow("Partial Creatable Class Logger", true, true, null, DisplayName = "Partial, then Creatable")]
-    [DataRow("PUBLIC\tPARTIAL CREATABLE CLASS Logger", true, true, "Public", DisplayName = "all three, in any case")]
-    public void TheModifiersOfAHeader_AreWhatItWrites(string header, bool isPartial, bool isCreatable, string? visibility)
+    [DataRow("Class Logger", false, null, DisplayName = "no modifier")]
+    [DataRow("Partial Class Logger ' its generated part", false, null, DisplayName = "Partial")]
+    [DataRow("Creatable Class Logger", true, null, DisplayName = "Creatable")]
+    [DataRow("Public Class Logger", false, "Public", DisplayName = "Public")]
+    [DataRow("  private   class Logger", false, "Private", DisplayName = "Private, in any case and spacing")]
+    [DataRow("Public Partial Class Logger", false, "Public", DisplayName = "a visibility, then Partial")]
+    [DataRow("Private Creatable Class Logger", true, "Private", DisplayName = "a visibility, then Creatable")]
+    [DataRow("Partial Creatable Class Logger", true, null, DisplayName = "Partial, then Creatable")]
+    [DataRow("PUBLIC\tPARTIAL CREATABLE CLASS Logger", true, "Public", DisplayName = "all three, in any case")]
+    public void TheModifiersOfAHeader_AreWhatItWrites(string header, bool isCreatable, string? visibility)
     {
         var block = FileBlocks.Find(Source(header, "End Class")).Single();
 
         Assert.AreEqual(new FileBlock("Logger", FileBlockKind.Class, 0, 1), block with
         {
-            NameColumn = 0, KindColumn = 0, VisibilityColumn = null, PartialColumn = null, CreatableColumn = null,
-            IsPartial = false, IsCreatable = false, Visibility = null,
+            NameColumn = 0, KindColumn = 0, VisibilityColumn = null, CreatableColumn = null, IsCreatable = false, Visibility = null,
         });
         Assert.AreEqual(header.IndexOf("Logger", StringComparison.Ordinal), block.NameColumn);
-        Assert.AreEqual(isPartial, block.IsPartial);
         Assert.AreEqual(isCreatable, block.IsCreatable);
         Assert.AreEqual(visibility is null ? null : Enum.Parse<RDCore.SDK.Model.AccessModifier>(visibility), block.Visibility);
     }
 
-    // each word of a header is where the header writes it, in whatever case and spacing: the visibility, Partial and Creatable where it writes them,
+    // each word of a header is where the header writes it, in whatever case and spacing: the visibility and Creatable where it writes them,
     // nowhere when it does not, and the kind always.
     [TestMethod]
-    [DataRow("Class Logger", null, null, null, 0, DisplayName = "no modifier")]
-    [DataRow("Partial Class Logger ' its generated part", null, 0, null, 8, DisplayName = "Partial")]
-    [DataRow("Creatable Class Logger", null, null, 0, 10, DisplayName = "Creatable")]
-    [DataRow("Public Class Logger", 0, null, null, 7, DisplayName = "Public")]
-    [DataRow("  private   class Logger", 2, null, null, 12, DisplayName = "Private, in any case and spacing")]
-    [DataRow("Public Partial Class Logger", 0, 7, null, 15, DisplayName = "a visibility, then Partial")]
-    [DataRow("Private Creatable Class Logger", 0, null, 8, 18, DisplayName = "a visibility, then Creatable")]
-    [DataRow("Partial Creatable Class Logger", null, 0, 8, 18, DisplayName = "Partial, then Creatable")]
-    [DataRow("PUBLIC\tPARTIAL CREATABLE CLASS Logger", 0, 7, 15, 25, DisplayName = "all three, in any case")]
-    public void EachWordOfAHeader_IsWhereItIsWritten(string header, int? visibilityColumn, int? partialColumn, int? creatableColumn, int kindColumn)
+    [DataRow("Class Logger", null, null, 0, DisplayName = "no modifier")]
+    [DataRow("Partial Class Logger ' its generated part", null, null, 8, DisplayName = "Partial")]
+    [DataRow("Creatable Class Logger", null, 0, 10, DisplayName = "Creatable")]
+    [DataRow("Public Class Logger", 0, null, 7, DisplayName = "Public")]
+    [DataRow("  private   class Logger", 2, null, 12, DisplayName = "Private, in any case and spacing")]
+    [DataRow("Public Partial Class Logger", 0, null, 15, DisplayName = "a visibility, then Partial")]
+    [DataRow("Private Creatable Class Logger", 0, 8, 18, DisplayName = "a visibility, then Creatable")]
+    [DataRow("Partial Creatable Class Logger", null, 8, 18, DisplayName = "Partial, then Creatable")]
+    [DataRow("PUBLIC\tPARTIAL CREATABLE CLASS Logger", 0, 15, 25, DisplayName = "all three, in any case")]
+    public void EachWordOfAHeader_IsWhereItIsWritten(string header, int? visibilityColumn, int? creatableColumn, int kindColumn)
     {
         var block = FileBlocks.Find(Source(header, "End Class")).Single();
 
-        Assert.AreEqual((visibilityColumn, partialColumn, creatableColumn, kindColumn),
-            (block.VisibilityColumn, block.PartialColumn, block.CreatableColumn, block.KindColumn));
+        Assert.AreEqual((visibilityColumn, creatableColumn, kindColumn), (block.VisibilityColumn, block.CreatableColumn, block.KindColumn));
         Assert.AreEqual("Class", header.Substring(block.KindColumn, "Class".Length), true, "the kind is the word at its column");
-        if (block.PartialColumn is { } partial)
-        {
-            Assert.AreEqual("Partial", header.Substring(partial, "Partial".Length), true, "Partial is the word at its column");
-        }
-
         if (block.CreatableColumn is { } creatable)
         {
             Assert.AreEqual("Creatable", header.Substring(creatable, "Creatable".Length), true, "Creatable is the word at its column");
@@ -126,7 +118,7 @@ public sealed class FileBlocksTests
         => Assert.AreEqual(
             new FileBlock("Helpers", FileBlockKind.Module, 0, 1)
             {
-                NameColumn = 23, KindColumn = 16, VisibilityColumn = 0, PartialColumn = 8, IsPartial = true,
+                NameColumn = 23, KindColumn = 16, VisibilityColumn = 0,
                 Visibility = RDCore.SDK.Model.AccessModifier.Private,
             },
             FileBlocks.Find(Source("Private Partial Module Helpers", "End Module")).Single());
