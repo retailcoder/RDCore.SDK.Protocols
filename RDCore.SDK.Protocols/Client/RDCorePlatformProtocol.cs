@@ -230,4 +230,24 @@ public static class RDCorePlatformProtocol
     /// Asks the language server for the procedure that handles an event of a form's control. See <see cref="Platform.Protocol.DesignerHandlerParams"/>.
     /// </summary>
     public const string DesignerHandler = "rdcore/designer/handler";
+
+    /// <summary>
+    /// Asks the language server for the events of a form or of a control of it. See <see cref="Platform.Protocol.DesignerEventsParams"/>.
+    /// </summary>
+    public const string DesignerEvents = "rdcore/designer/events";
+
+    /// <summary>
+    /// Asks the language server for the edit that renames a form or a control of it. See <see cref="Platform.Protocol.DesignerRenameParams"/>.
+    /// </summary>
+    public const string DesignerRename = "rdcore/designer/rename";
+
+    /// <summary>
+    /// Asks the language server for the files of a new form, or for a name for one. See <see cref="Platform.Protocol.DesignerNewFormParams"/>.
+    /// </summary>
+    public const string DesignerNewForm = "rdcore/designer/newForm";
+
+    /// <summary>
+    /// Tells the language server of the files a client has created and deleted. See <see cref="Platform.Protocol.DesignerFilesParams"/>.
+    /// </summary>
+    public const string DesignerFiles = "rdcore/designer/files";
 }

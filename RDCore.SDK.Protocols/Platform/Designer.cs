@@ -1,5 +1,6 @@
 using RDCore.SDK.Client;
 using RDCore.SDK.Model.Source;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace RDCore.SDK.Platform.Protocol;
@@ -9,8 +10,8 @@ namespace RDCore.SDK.Platform.Protocol;
 /// (<see cref="RDCorePlatformProtocol.DesignerCapability"/>). One that says nothing serves none.
 /// </summary>
 /// <remarks>
-/// A server registers only the requests it answers, and any other ends with JSON-RPC's <c>MethodNotFound</c> (-32601). <c>rdcore/designer/handler</c>
-/// (<see cref="RDCorePlatformProtocol.DesignerHandler"/>) belongs to no version: a client learns by that error that it is not answered.
+/// A server registers only the requests it answers, and any other ends with JSON-RPC's <c>MethodNotFound</c> (-32601): a client that does not see the
+/// <c>initialize</c> result learns by that error what is not answered.
 /// </remarks>
 public sealed record class DesignerServerCapability
 {
@@ -25,8 +26,27 @@ public sealed record class DesignerServerCapability
     public const int Edits = 2;
 
     /// <summary>
-    /// The version the language server serves: <see cref="Preview"/> or <see cref="Edits"/>. A later version answers the requests of the earlier ones.
+    /// The version of a language server whose designer reaches the code: <c>rdcore/designer/handler</c>, <c>rdcore/designer/events</c>,
+    /// <c>rdcore/designer/rename</c>, <c>rdcore/designer/newForm</c> and <c>rdcore/designer/files</c>. It says <see cref="DesignerControl.TabIndex"/>,
+    /// <see cref="DesignerControl.IsTabStop"/> and <see cref="DesignerProperty.Font"/>, and takes <see cref="DesignerAction.Font"/>.
     /// </summary>
+    public const int Code = 3;
+
+    /// <summary>
+    /// The version of a language server whose designer edits what the form format 2026.1 has: the sides a control holds on to
+    /// (<see cref="DesignerEditor.Sides"/>), pictures by path (<see cref="DesignerEditor.Picture"/>), inherited values
+    /// (<see cref="DesignerProperty.IsInherited"/>), the order of the controls (<see cref="DesignerActionKind.Order"/>), and the upgrade of a form in an
+    /// earlier format (<see cref="DesignerShowResult.Upgrade"/>, <see cref="DesignerActionKind.Upgrade"/>).
+    /// </summary>
+    public const int Format = 4;
+
+    /// <summary>
+    /// The version the language server serves: <see cref="Preview"/>, <see cref="Edits"/>, <see cref="Code"/> or <see cref="Format"/>. A later version
+    /// answers the requests of the earlier ones.
+    /// </summary>
+    /// <remarks>
+    /// A client that does not see the <c>initialize</c> result reads it in <see cref="DesignerToolboxResult.DesignerVersion"/>.
+    /// </remarks>
     public int Version { get; init; }
 }
 
@@ -162,6 +182,48 @@ public sealed record class DesignerShowResult
     /// Why there is no picture, in the language of the user interface; <see langword="null"/> when there is one.
     /// </summary>
     public string? Problem { get; init; }
+
+    /// <summary>
+    /// What to offer the user when the document is in an earlier format than the one a new form is written in; <see langword="null"/> when there is nothing
+    /// to offer. The client makes the upgrade with a <see cref="DesignerActionKind.Upgrade"/>.
+    /// </summary>
+    public DesignerUpgrade? Upgrade { get; init; }
+}
+
+/// <summary>
+/// The offer to bring a form's document to the current format (<see cref="DesignerShowResult.Upgrade"/>).
+/// </summary>
+/// <remarks>
+/// Every upgrade rounds places and sizes to whole pixels. The notes do not say so: the text of the client's offer does.
+/// </remarks>
+public sealed record class DesignerUpgrade
+{
+    /// <summary>
+    /// What can look or run differently once the form is upgraded, for the user to check; none when nothing can.
+    /// </summary>
+    public IReadOnlyList<DesignerUpgradeNote> Notes { get; init; } = [];
+}
+
+/// <summary>
+/// One thing to check in a form that is upgraded.
+/// </summary>
+public sealed record class DesignerUpgradeNote
+{
+    /// <summary>
+    /// The address of the file the note is about: the form's document, its module, or another module of the project whose code uses the form.
+    /// <see langword="null"/> for a note about the form as a whole.
+    /// </summary>
+    public Uri? Uri { get; init; }
+
+    /// <summary>
+    /// The line of that file, from 0 as in <see cref="SourcePosition"/>; <see langword="null"/> for a note about no line of its own.
+    /// </summary>
+    public int? Line { get; init; }
+
+    /// <summary>
+    /// What is different, in the language of the user interface. It names neither the file nor the line.
+    /// </summary>
+    public string Text { get; init; } = string.Empty;
 }
 
 /// <summary>
@@ -282,6 +344,17 @@ public sealed record class DesignerControl
     /// Why a box with its name stands for it in the picture; <see langword="null"/> when the control itself is drawn.
     /// </summary>
     public string? StandIn { get; init; }
+
+    /// <summary>
+    /// Its place in the tab order, the number the form runs with, which is not always the number the document writes: a tie or a gap is settled.
+    /// <see langword="null"/> where its class has none.
+    /// </summary>
+    public int? TabIndex { get; init; }
+
+    /// <summary>
+    /// Whether the Tab key stops at it: a designer that shows the tab order shows <see cref="TabIndex"/> beside each control that does.
+    /// </summary>
+    public bool IsTabStop { get; init; }
 }
 
 /// <summary>
@@ -316,6 +389,16 @@ public record class DesignerPropertiesParams
     /// The controls; none for the form itself.
     /// </summary>
     public IReadOnlyList<DesignerControlName> Controls { get; init; } = [];
+
+    /// <summary>
+    /// The version of the designer the client was made for (<see cref="DesignerServerCapability.Version"/>); 0, which a client made for a version before
+    /// <see cref="DesignerServerCapability.Format"/> sends by leaving it out.
+    /// </summary>
+    /// <remarks>
+    /// The language server answers with the editors of that version only. It sends <see cref="DesignerEditor.Text"/> in place of a later one whose value can
+    /// be typed, as <see cref="DesignerEditor.Sides"/> and <see cref="DesignerEditor.Picture"/>, and <see cref="DesignerEditor.None"/> in place of any other.
+    /// </remarks>
+    public int DesignerVersion { get; init; }
 }
 
 /// <summary>
@@ -338,9 +421,10 @@ public sealed record class DesignerPropertiesResult
 /// What a property is edited with.
 /// </summary>
 /// <remarks>
-/// Written by name on the wire (<c>"yesNo"</c>), unlike most enumerations of the protocol.
+/// Written by name on the wire (<c>"yesNo"</c>), unlike most enumerations of the protocol. A name that is not one of these is read as <see cref="None"/>,
+/// so that a client can list every property a later language server sends, and shows the value only of one it cannot edit.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter<DesignerEditor>))]
+[JsonConverter(typeof(DesignerEditorJsonConverter))]
 public enum DesignerEditor
 {
     /// <summary>
@@ -384,7 +468,69 @@ public enum DesignerEditor
     /// </summary>
     [JsonStringEnumMemberName("font")]
     Font = 6,
+
+    /// <summary>
+    /// Four switches, one for each side a control can hold on to, as <c>Anchor</c> has them.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The property's choices (<see cref="DesignerProperty.Choices"/>) are the four sides: <c>Left</c>, <c>Top</c>, <c>Right</c> and <c>Bottom</c>. The value
+    /// is those that are on, in that order, with a comma and a space between them (<c>Left, Top</c>), or <c>None</c> when all are off.
+    /// </para>
+    /// <para>
+    /// When the controls that are selected differ, the value is <see langword="null"/> and the switches show neither on nor off. The first one the user
+    /// turns on sets the property of every control to that side alone.
+    /// </para>
+    /// </remarks>
+    [JsonStringEnumMemberName("sides")]
+    Sides = 7,
+
+    /// <summary>
+    /// The path of a picture file, which the user types or chooses in a dialog (<see cref="DesignerProperty.PictureFiles"/>).
+    /// </summary>
+    /// <remarks>
+    /// The value is the path from the project's folder, with <c>/</c> between its parts: <c>assets/app.ico</c>. It is empty where there is no picture, and
+    /// where the document holds the picture itself, which <see cref="DesignerProperty.Display"/> then says.
+    /// </remarks>
+    [JsonStringEnumMemberName("picture")]
+    Picture = 8,
 }
+
+/// <summary>
+/// Reads and writes an enumeration by name, and reads a name or a number this version does not have as one value of it, so that the rest of the message is read.
+/// </summary>
+/// <typeparam name="TEnum">The enumeration.</typeparam>
+/// <param name="unknown">The value that is read for a name or a number this version does not have.</param>
+internal abstract class LenientEnumJsonConverter<TEnum>(TEnum unknown) : JsonConverter<TEnum> where TEnum : struct, Enum
+{
+    private static readonly JsonConverter<TEnum> ByName =
+        (JsonConverter<TEnum>)new JsonStringEnumConverter<TEnum>().CreateConverter(typeof(TEnum), JsonSerializerOptions.Default);
+
+    public override TEnum Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        try
+        {
+            var value = ByName.Read(ref reader, typeToConvert, options);
+            return Enum.IsDefined(value) ? value : unknown;
+        }
+        catch (JsonException) when (reader.TokenType is JsonTokenType.String)
+        {
+            return unknown;
+        }
+    }
+
+    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) => ByName.Write(writer, value, options);
+}
+
+/// <summary>
+/// Reads an editor this version does not have as <see cref="DesignerEditor.None"/>.
+/// </summary>
+internal sealed class DesignerEditorJsonConverter() : LenientEnumJsonConverter<DesignerEditor>(DesignerEditor.None);
+
+/// <summary>
+/// Reads an action this version does not have as <see cref="DesignerActionKind.Unknown"/>.
+/// </summary>
+internal sealed class DesignerActionKindJsonConverter() : LenientEnumJsonConverter<DesignerActionKind>(DesignerActionKind.Unknown);
 
 /// <summary>
 /// One property in a designer's list.
@@ -409,6 +555,9 @@ public sealed record class DesignerProperty
     /// <summary>
     /// The value, as the document writes it; <see langword="null"/> when the controls that are selected differ.
     /// </summary>
+    /// <remarks>
+    /// A value that starts with a brace is here without the <c>{}</c> the document writes before it: <c>{draft}</c> for <c>{}{draft}</c>.
+    /// </remarks>
     public string? Value { get; init; }
 
     /// <summary>
@@ -418,9 +567,16 @@ public sealed record class DesignerProperty
     public string? Display { get; init; }
 
     /// <summary>
-    /// Whether the value is the class's default.
+    /// Whether none of the controls that are selected sets the property: the value is the class's default, or is inherited
+    /// (<see cref="IsInherited"/>). A property that is set to a value equal to either is not at its default, and a list offers to reset it.
     /// </summary>
     public bool IsDefault { get; init; }
+
+    /// <summary>
+    /// Whether the value comes from what holds the control, such as the form's font, for each of the controls that are selected. <see cref="IsDefault"/> is
+    /// <see langword="true"/> too. A font is inherited where the control sets no part of it.
+    /// </summary>
+    public bool IsInherited { get; init; }
 
     /// <summary>
     /// What the property is edited with.
@@ -428,7 +584,9 @@ public sealed record class DesignerProperty
     public DesignerEditor Editor { get; init; }
 
     /// <summary>
-    /// The values to choose from, for a <see cref="DesignerEditor.Choice"/>; none for any other.
+    /// The values to choose from: every value of a <see cref="DesignerEditor.Choice"/> and of a <see cref="DesignerEditor.YesNo"/>, the colors that have a
+    /// name for a <see cref="DesignerEditor.Color"/>, which takes others too, and the four sides of a <see cref="DesignerEditor.Sides"/>. None for any other
+    /// editor.
     /// </summary>
     public IReadOnlyList<DesignerChoice> Choices { get; init; } = [];
 
@@ -436,6 +594,84 @@ public sealed record class DesignerProperty
     /// Whether the property cannot be changed here.
     /// </summary>
     public bool IsReadOnly { get; init; }
+
+    /// <summary>
+    /// The font, for a <see cref="DesignerEditor.Font"/>; <see langword="null"/> when the controls that are selected differ, and for any other editor.
+    /// </summary>
+    public DesignerFont? Font { get; init; }
+
+    /// <summary>
+    /// For a <see cref="DesignerEditor.Picture"/>, the files the user can choose, also when the controls that are selected differ. <see langword="null"/>
+    /// for any other editor, and for a form that is in no project: the client then offers no file to choose.
+    /// </summary>
+    public DesignerPictureFiles? PictureFiles { get; init; }
+}
+
+/// <summary>
+/// The files that can be the picture of a property, and where they go in the project (<see cref="DesignerProperty.PictureFiles"/>).
+/// </summary>
+/// <remarks>
+/// The client sets the property to the path of the file the user chose, from <see cref="ProjectFolder"/>. It copies a file from outside that folder to
+/// <see cref="CopyFolder"/> first, under a name no file there has, and deletes its copy when the language server refuses the change.
+/// </remarks>
+public sealed record class DesignerPictureFiles
+{
+    /// <summary>
+    /// The address of the project's folder, which the path of a picture starts from.
+    /// </summary>
+    public Uri? ProjectFolder { get; init; }
+
+    /// <summary>
+    /// The address of the folder, in the project's, that a file from outside the project is copied to. The client creates it when it does not exist.
+    /// </summary>
+    public Uri? CopyFolder { get; init; }
+
+    /// <summary>
+    /// The extensions of the files the property takes, without a dot: <c>ico</c> and <c>cur</c> for an icon.
+    /// </summary>
+    public IReadOnlyList<string> Extensions { get; init; } = [];
+}
+
+/// <summary>
+/// A font, as a property has it (<see cref="DesignerProperty.Font"/>) and as an action sets it (<see cref="DesignerAction.Font"/>): the whole of it.
+/// </summary>
+public sealed record class DesignerFont
+{
+    /// <summary>
+    /// The name of the font: <c>Arial</c>.
+    /// </summary>
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The size, in points.
+    /// </summary>
+    public double Size { get; init; }
+
+    /// <summary>
+    /// The weight: 400 is normal and 700 is bold.
+    /// </summary>
+    public int Weight { get; init; } = 400;
+
+    /// <summary>
+    /// Whether the font is bold, which a <see cref="Weight"/> of 700 or more is. The language server reads <see cref="Weight"/> of a font it is sent: a
+    /// client that turns bold on or off sends the weight that agrees, 700 or 400.
+    /// </summary>
+    public bool IsBold { get; init; }
+
+    /// <summary>
+    /// Whether the font is italic.
+    /// </summary>
+    public bool IsItalic { get; init; }
+
+    /// <summary>
+    /// Whether the text is underlined.
+    /// </summary>
+    public bool IsUnderline { get; init; }
+
+    /// <summary>
+    /// Whether the text is struck through.
+    /// </summary>
+    public bool IsStrikethrough { get; init; }
 }
 
 /// <summary>
@@ -464,6 +700,12 @@ public sealed record class DesignerToolboxResult
     /// The classes, in the order a toolbox shows them.
     /// </summary>
     public IReadOnlyList<DesignerClass> Classes { get; init; } = [];
+
+    /// <summary>
+    /// The version of the designer the language server serves, the same as <see cref="DesignerServerCapability.Version"/>, for a client that does not see the
+    /// <c>initialize</c> result; 0 from a language server of a version before <see cref="DesignerServerCapability.Format"/>.
+    /// </summary>
+    public int DesignerVersion { get; init; }
 }
 
 /// <summary>
@@ -495,6 +737,15 @@ public sealed record class DesignerClass
     /// The height a control of it is added with when none is given.
     /// </summary>
     public double Height { get; init; }
+
+    /// <summary>
+    /// The icon a toolbox shows beside <see cref="Label"/>: SVG path data in a box of 16 by 16, or empty for no icon.
+    /// </summary>
+    /// <remarks>
+    /// The text is the value of the <c>d</c> attribute of an SVG <c>path</c> element, without markup. A client fills it by the nonzero rule, in
+    /// the color of its own theme, and keeps the box's size and proportions. A server that sends no icons leaves this empty.
+    /// </remarks>
+    public string Icon { get; init; } = string.Empty;
 }
 
 /// <summary>
@@ -503,9 +754,15 @@ public sealed record class DesignerClass
 /// <remarks>
 /// Written by name on the wire (<c>"place"</c>), unlike most enumerations of the protocol.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter<DesignerActionKind>))]
+[JsonConverter(typeof(DesignerActionKindJsonConverter))]
 public enum DesignerActionKind
 {
+    /// <summary>
+    /// An action this version does not have. A language server refuses it (<see cref="DesignerEditResult.Problem"/>), and no client sends it.
+    /// </summary>
+    [JsonStringEnumMemberName("unknown")]
+    Unknown = -1,
+
     /// <summary>
     /// Moves controls, or changes their size (<see cref="DesignerAction.Moves"/>).
     /// </summary>
@@ -529,6 +786,25 @@ public enum DesignerActionKind
     /// </summary>
     [JsonStringEnumMemberName("set")]
     Set = 3,
+
+    /// <summary>
+    /// Brings controls to the front, or sends them to the back (<see cref="DesignerAction.ToFront"/>), each among the controls of its own container. Several
+    /// controls of one container keep their order among themselves.
+    /// </summary>
+    /// <remarks>
+    /// A client sends it to a language server of version <see cref="DesignerServerCapability.Format"/> or later.
+    /// </remarks>
+    [JsonStringEnumMemberName("order")]
+    Order = 4,
+
+    /// <summary>
+    /// Brings the document to the current format, as <see cref="DesignerShowResult.Upgrade"/> offers. It reads no other member of the action.
+    /// </summary>
+    /// <remarks>
+    /// The edits are of the form's document only, and the client applies them as one change, which one Undo takes back.
+    /// </remarks>
+    [JsonStringEnumMemberName("upgrade")]
+    Upgrade = 5,
 }
 
 /// <summary>
@@ -583,9 +859,15 @@ public sealed record class DesignerAction
 
     /// <summary>
     /// For <see cref="DesignerActionKind.Delete"/>, the controls to delete; for <see cref="DesignerActionKind.Set"/>, the controls whose property is set, none
-    /// for the form itself.
+    /// for the form itself; for <see cref="DesignerActionKind.Order"/>, the controls to bring to the front or send to the back.
     /// </summary>
     public IReadOnlyList<DesignerControlName> Controls { get; init; } = [];
+
+    /// <summary>
+    /// For <see cref="DesignerActionKind.Order"/>, <see langword="true"/> to bring the controls to the front and <see langword="false"/> to send them to the
+    /// back.
+    /// </summary>
+    public bool ToFront { get; init; }
 
     /// <summary>
     /// For <see cref="DesignerActionKind.Set"/>, the name of the property.
@@ -593,9 +875,19 @@ public sealed record class DesignerAction
     public string? Property { get; init; }
 
     /// <summary>
-    /// For <see cref="DesignerActionKind.Set"/>, the value, as the document writes it; <see langword="null"/> to go back to the class's default.
+    /// For <see cref="DesignerActionKind.Set"/>, the value, as the document writes it; <see langword="null"/> to go back to the inherited value or the class's
+    /// default, and for a property that is a font, which is set by <see cref="Font"/>.
     /// </summary>
+    /// <remarks>
+    /// A value that starts with a brace is sent as it is: the language server writes the <c>{}</c> the document needs before it.
+    /// </remarks>
     public string? Value { get; init; }
+
+    /// <summary>
+    /// For <see cref="DesignerActionKind.Set"/> of a property that is a font, the whole font; the language server writes in the document only what it needs
+    /// of it. <see langword="null"/>, with <see cref="Value"/> <see langword="null"/> too, to go back to the inherited font or the default.
+    /// </summary>
+    public DesignerFont? Font { get; init; }
 }
 
 /// <summary>
@@ -664,6 +956,11 @@ public sealed record class DesignerEditResult
 /// Request <c>rdcore/designer/handler</c> (<see cref="RDCorePlatformProtocol.DesignerHandler"/>): asks the language server where the procedure that handles an
 /// event of a control is, or for the edit that adds it, answered a <see cref="DesignerHandlerResult"/>.
 /// </summary>
+/// <remarks>
+/// The procedure is the one the program would call for the control's event, its name matched without regard to case. The module is read as the editor has it,
+/// with the changes that are not saved. A procedure that is added is <c>Private</c>, after the last procedure of the module, with the parameters the library
+/// declares for the event; that of an element of a control array has <c>Index As Integer</c> first, and that of the form is named <c>Form_</c> and the event.
+/// </remarks>
 public record class DesignerHandlerParams
 {
     /// <inheritdoc cref="DesignerShowParams.Uri"/>
@@ -694,7 +991,18 @@ public sealed record class DesignerHandlerResult
     public Uri? Uri { get; init; }
 
     /// <summary>
-    /// Where the caret goes in the module, once <see cref="Edit"/> is applied; <see langword="null"/> when there is no answer.
+    /// The version of the module that <see cref="Position"/> and <see cref="Edit"/> are of, as the client said it last; <see langword="null"/> for a module
+    /// the client has not opened, when there is no answer, and from a language server that does not say it.
+    /// </summary>
+    /// <remarks>
+    /// The client does not send the module's text with the request. One whose module has another version by the time of the answer does not apply the edit,
+    /// and asks again. The same number is in <see cref="DesignerDocumentVersion.Version"/> for a rename.
+    /// </remarks>
+    public int? Version { get; init; }
+
+    /// <summary>
+    /// Where the caret goes in the module: the first line of the procedure's body, after its indent. When <see cref="Edit"/> is not
+    /// <see langword="null"/>, it is the place once the edit is applied. <see langword="null"/> when there is no answer.
     /// </summary>
     public SourcePosition? Position { get; init; }
 
@@ -718,4 +1026,313 @@ public sealed record class DesignerWorkspaceEdit
     /// The edits of each document, by its address.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<RefactorTextEdit>> Changes { get; init; } = new Dictionary<string, IReadOnlyList<RefactorTextEdit>>();
+}
+
+/// <summary>
+/// Request <c>rdcore/designer/events</c> (<see cref="RDCorePlatformProtocol.DesignerEvents"/>): asks the language server for the events of a form or of a
+/// control of it, answered a <see cref="DesignerEventsResult"/>.
+/// </summary>
+public record class DesignerEventsParams
+{
+    /// <inheritdoc cref="DesignerShowParams.Uri"/>
+    public Uri? Uri { get; init; }
+
+    /// <inheritdoc cref="DesignerShowParams.Text"/>
+    public string Text { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The control; <see langword="null"/> for the form itself.
+    /// </summary>
+    public DesignerControlName? Control { get; init; }
+}
+
+/// <summary>
+/// The events of a form or of a control.
+/// </summary>
+public sealed record class DesignerEventsResult
+{
+    /// <summary>
+    /// The events, by name.
+    /// </summary>
+    public IReadOnlyList<DesignerEvent> Events { get; init; } = [];
+
+    /// <summary>
+    /// Why there are none, in the language of the user interface; <see langword="null"/> when there are.
+    /// </summary>
+    public string? Problem { get; init; }
+}
+
+/// <summary>
+/// One event of a form or of a control.
+/// </summary>
+public sealed record class DesignerEvent
+{
+    /// <summary>
+    /// The name of the event: <c>Click</c>.
+    /// </summary>
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>
+    /// When the event is raised, in the language of the user interface or in English; empty where there is no description.
+    /// </summary>
+    public string Description { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Whether it is the default event of the class, which <c>rdcore/designer/handler</c> takes when it is sent none.
+    /// </summary>
+    public bool IsDefault { get; init; }
+
+    /// <summary>
+    /// Whether the module has the procedure that handles it: <see langword="true"/> exactly where <c>rdcore/designer/handler</c> answers with no edit.
+    /// </summary>
+    public bool IsHandled { get; init; }
+}
+
+/// <summary>
+/// Request <c>rdcore/designer/rename</c> (<see cref="RDCorePlatformProtocol.DesignerRename"/>): asks the language server for the edit that renames a form
+/// or a control of it, answered a <see cref="DesignerRenameResult"/>. The client applies it.
+/// </summary>
+/// <remarks>
+/// It is the platform's own rename, with its refusals: the handlers, the uses in code and the <c>.xaml</c> document are renamed, and every element of a
+/// control array. Renaming the form renames its files, which is refused for a client that cannot rename files.
+/// Before it answers, the language server asks the user about a use that can only be found by name, as <c>o.Text1</c> where <c>o</c> is an
+/// <c>Object</c>.
+/// </remarks>
+public record class DesignerRenameParams
+{
+    /// <inheritdoc cref="DesignerShowParams.Uri"/>
+    public Uri? Uri { get; init; }
+
+    /// <summary>
+    /// The whole text of the document, which can be newer than the saved file: the edits of the document are of this text.
+    /// </summary>
+    public string Text { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The control; <see langword="null"/> for the form itself.
+    /// </summary>
+    public DesignerControlName? Control { get; init; }
+
+    /// <summary>
+    /// The new name.
+    /// </summary>
+    public string NewName { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// The edit that renames a form or a control of it.
+/// </summary>
+public sealed record class DesignerRenameResult
+{
+    /// <summary>
+    /// The edit, which the client applies as one change; <see langword="null"/> when the rename is refused, and when the user cancels it, which leaves
+    /// <see cref="Problem"/> <see langword="null"/> too.
+    /// </summary>
+    public DesignerRenameEdit? Edit { get; init; }
+
+    /// <summary>
+    /// The control to select once the edit is applied, under its new name; <see langword="null"/> for the form itself, and when there is no edit.
+    /// </summary>
+    public DesignerControlName? Select { get; init; }
+
+    /// <summary>
+    /// Why the rename is refused, in the language of the user interface; <see langword="null"/> when it is not, and when the user cancels it.
+    /// </summary>
+    public string? Problem { get; init; }
+}
+
+/// <summary>
+/// The edit of a rename: a <strong>LSP 3.17</strong> §WorkspaceEdit that has its <c>documentChanges</c>, because a rename can rename files.
+/// </summary>
+/// <remarks>
+/// It has no change annotations.
+/// </remarks>
+public sealed record class DesignerRenameEdit
+{
+    /// <summary>
+    /// The changes, which a client makes in this order: the edits of a document whose file is renamed before them are of its new address.
+    /// </summary>
+    public IReadOnlyList<DesignerDocumentChange> DocumentChanges { get; init; } = [];
+}
+
+/// <summary>
+/// One change of a <see cref="DesignerRenameEdit"/>: the edits of a document (<strong>LSP 3.17</strong> §TextDocumentEdit), or the rename of a file
+/// (<strong>LSP 3.17</strong> §RenameFile). <see cref="Kind"/> says which.
+/// </summary>
+/// <remarks>
+/// A member of the other kind is left out of the JSON, as LSP has it, except <see cref="Edits"/>, which a rename of a file writes empty and a reader of
+/// LSP ignores.
+/// </remarks>
+public sealed record class DesignerDocumentChange
+{
+    /// <summary>
+    /// The <see cref="Kind"/> of the rename of a file.
+    /// </summary>
+    public const string RenameKind = "rename";
+
+    /// <summary>
+    /// <see cref="RenameKind"/> for the rename of a file; <see langword="null"/> for the edits of a document.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Kind { get; init; }
+
+    /// <summary>
+    /// For the edits of a document, the document; <see langword="null"/> for the rename of a file.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DesignerDocumentVersion? TextDocument { get; init; }
+
+    /// <summary>
+    /// For the edits of a document, the edits, of ranges of the document as it was before any of them; none for the rename of a file.
+    /// </summary>
+    public IReadOnlyList<RefactorTextEdit> Edits { get; init; } = [];
+
+    /// <summary>
+    /// For the rename of a file, the file; <see langword="null"/> for the edits of a document.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Uri? OldUri { get; init; }
+
+    /// <summary>
+    /// For the rename of a file, its new address; <see langword="null"/> for the edits of a document.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Uri? NewUri { get; init; }
+
+    /// <summary>
+    /// For the rename of a file, what to do when there is a file at the new address; <see langword="null"/> where LSP's defaults are meant.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DesignerRenameFileOptions? Options { get; init; }
+}
+
+/// <summary>
+/// The document a <see cref="DesignerDocumentChange"/> edits (<strong>LSP 3.17</strong> §OptionalVersionedTextDocumentIdentifier).
+/// </summary>
+public sealed record class DesignerDocumentVersion
+{
+    /// <summary>
+    /// The address of the document.
+    /// </summary>
+    public Uri? Uri { get; init; }
+
+    /// <summary>
+    /// The version of the document the edits are of, as the client said it last; <see langword="null"/> for a document the client has not opened,
+    /// and for the form's document when the text that was sent is not the one it has open.
+    /// </summary>
+    public int? Version { get; init; }
+}
+
+/// <summary>
+/// The options of the rename of a file (<strong>LSP 3.17</strong> §RenameFileOptions). One that is <see langword="null"/> is left out of the JSON, which
+/// is not the same as <see langword="false"/> to every client.
+/// </summary>
+public sealed record class DesignerRenameFileOptions
+{
+    /// <summary>
+    /// Whether to rename over a file that is at the new address.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Overwrite { get; init; }
+
+    /// <summary>
+    /// Whether to leave the file as it is, without failing, when there is a file at the new address.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IgnoreIfExists { get; init; }
+}
+
+/// <summary>
+/// Request <c>rdcore/designer/newForm</c> (<see cref="RDCorePlatformProtocol.DesignerNewForm"/>): asks the language server for the files of a new, empty
+/// form, or only for a name for one, answered a <see cref="DesignerNewFormResult"/>.
+/// </summary>
+/// <remarks>
+/// The language server writes nothing: the client creates the files, all of them or none, then reports them created.
+/// </remarks>
+public record class DesignerNewFormParams
+{
+    /// <summary>
+    /// The address of the folder the form goes in.
+    /// </summary>
+    public Uri? Folder { get; init; }
+
+    /// <summary>
+    /// The name of the form; <see langword="null"/> to be proposed one, and no files.
+    /// </summary>
+    public string? Name { get; init; }
+}
+
+/// <summary>
+/// The files of a new form, or a name for one.
+/// </summary>
+public sealed record class DesignerNewFormResult
+{
+    /// <summary>
+    /// The name that was sent, or else the first that is free: <c>Form1</c>, <c>Form2</c>.
+    /// </summary>
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The files to create; none when a name was only proposed, and when there is a <see cref="Problem"/>.
+    /// </summary>
+    public IReadOnlyList<DesignerNewFile> Files { get; init; } = [];
+
+    /// <summary>
+    /// The address of the form's <c>.xaml</c> document, to open once the files are created; <see langword="null"/> where <see cref="Files"/> has none.
+    /// </summary>
+    public Uri? Open { get; init; }
+
+    /// <summary>
+    /// Why there is no form of that name, in the language of the user interface, as a name that is not an identifier, or that a module of the project or a
+    /// file of the folder has; <see langword="null"/> when there is no such reason.
+    /// </summary>
+    public string? Problem { get; init; }
+}
+
+/// <summary>
+/// A file for the client to create.
+/// </summary>
+public sealed record class DesignerNewFile
+{
+    /// <summary>
+    /// The address of the file.
+    /// </summary>
+    public Uri? Uri { get; init; }
+
+    /// <summary>
+    /// The whole text of the file, which the client writes in UTF-8.
+    /// </summary>
+    public string Text { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Request <c>rdcore/designer/files</c> (<see cref="RDCorePlatformProtocol.DesignerFiles"/>): tells the language server of the files a client has created
+/// and deleted, as the ones of a <see cref="DesignerNewFormResult"/>, answered a <see cref="DesignerFilesResult"/>.
+/// </summary>
+/// <remarks>
+/// It is for a client that cannot send the language server protocol's <c>workspace/didCreateFiles</c> and <c>workspace/didDeleteFiles</c>, and does what they do.
+/// The client waits for the answer before it opens a form it created.
+/// </remarks>
+public record class DesignerFilesParams
+{
+    /// <summary>
+    /// The addresses of the files that were created; empty when none was.
+    /// </summary>
+    public IReadOnlyList<Uri> Created { get; init; } = [];
+
+    /// <summary>
+    /// The addresses of the files that were deleted; empty when none was.
+    /// </summary>
+    public IReadOnlyList<Uri> Deleted { get; init; } = [];
+}
+
+/// <summary>
+/// The answer to <see cref="DesignerFilesParams"/>.
+/// </summary>
+public sealed record class DesignerFilesResult
+{
+    /// <summary>
+    /// Why the project could not be updated, in the language of the user interface; <see langword="null"/> when it was, or when it had nothing to change.
+    /// </summary>
+    public string? Problem { get; init; }
 }
