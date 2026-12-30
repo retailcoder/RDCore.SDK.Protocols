@@ -499,6 +499,8 @@ public enum DesignerEditor
 /// <summary>
 /// Reads and writes an enumeration by name, and reads a name or a number this version does not have as one value of it, so that the rest of the message is read.
 /// </summary>
+/// <typeparam name="TEnum">The enumeration.</typeparam>
+/// <param name="unknown">The value that is read for a name or a number this version does not have.</param>
 internal abstract class LenientEnumJsonConverter<TEnum>(TEnum unknown) : JsonConverter<TEnum> where TEnum : struct, Enum
 {
     private static readonly JsonConverter<TEnum> ByName =
