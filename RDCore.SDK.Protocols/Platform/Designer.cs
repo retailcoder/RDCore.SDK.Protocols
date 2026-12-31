@@ -508,7 +508,8 @@ public record class DesignerPropertiesParams
     /// </summary>
     /// <remarks>
     /// The language server answers with the editors of that version only. It sends <see cref="DesignerEditor.Text"/> in place of a later one whose value can
-    /// be typed, as <see cref="DesignerEditor.Sides"/> and <see cref="DesignerEditor.Picture"/>, and <see cref="DesignerEditor.None"/> in place of any other.
+    /// be typed, as <see cref="DesignerEditor.Sides"/> and <see cref="DesignerEditor.Picture"/>, and <see cref="DesignerEditor.None"/> in place of any other,
+    /// for the columns of a <see cref="DesignerEditor.Items"/> too.
     /// </remarks>
     public int DesignerVersion { get; init; }
 
@@ -829,10 +830,11 @@ public sealed record class DesignerItems
 public sealed record class DesignerItem
 {
     /// <summary>
-    /// The number of the item in the collection the document has, from 0; <see langword="null"/> for one that the user adds.
+    /// The number of the item's row in <see cref="DesignerItems.Rows"/>, from 0, whatever its level; <see langword="null"/> for one that the user adds.
     /// </summary>
     /// <remarks>
     /// The client sends it back with the item, wherever the item goes, and the language server keeps what the document says of the item and no column shows.
+    /// An action has a number once at most.
     /// The number is good for the items that were answered: a client whose text changed since then asks for the property again, and sends the action only when
     /// the items are the same.
     /// </remarks>
@@ -849,7 +851,11 @@ public sealed record class DesignerItem
     /// </summary>
     /// <remarks>
     /// <para>
-    /// An answer has every column. In an action, a column that is left out, or that has the value that was answered, stays as the document has it.
+    /// An answer has every column. In an action, a column that is left out, or that has the value that was answered, stays as the document has it, and an
+    /// item that the user adds is not given the value of a column that is left out.
+    /// </para>
+    /// <para>
+    /// A value that the user clears is sent as <see langword="null"/>. An empty one is sent only where it was answered.
     /// </para>
     /// <para>
     /// For a <see cref="DesignerEditor.Picture"/>, an empty value is a picture that the document itself holds.
