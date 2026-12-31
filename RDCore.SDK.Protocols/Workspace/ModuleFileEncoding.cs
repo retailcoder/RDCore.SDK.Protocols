@@ -34,6 +34,18 @@ public static class ModuleFileEncoding
         CodePagesEncodingProvider.Instance.GetEncoding(DefaultAnsiCodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!);
 
     /// <summary>
+    /// The encoding of an RDForms form's document (<see cref="ProjectModuleKinds.RDFormsDocumentExtension"/>), which is XML: UTF-8 when it has no byte order
+    /// mark, and never an ANSI code page.
+    /// </summary>
+    /// <param name="bytes">The bytes of the document.</param>
+    /// <returns>
+    /// The encoding, as <see cref="Of(ReadOnlySpan{byte}, Encoding)"/> gives it. It refuses bytes that are not valid in it
+    /// (<see cref="DecoderFallbackException"/>).
+    /// </returns>
+    public static Encoding OfRDFormsDocument(ReadOnlySpan<byte> bytes)
+        => Of(bytes, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true));
+
+    /// <summary>
     /// The encoding of a file.
     /// </summary>
     /// <param name="bytes">The bytes of the file.</param>

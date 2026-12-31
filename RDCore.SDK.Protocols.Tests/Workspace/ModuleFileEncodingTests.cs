@@ -36,6 +36,24 @@ public sealed class ModuleFileEncodingTests
     }
 
     [TestMethod]
+    [DataRow("EFBBBFC3A9", "utf-8", "EFBBBF")]
+    [DataRow("FFFEE900", "utf-16", "FFFE")]
+    [DataRow("C3A9", "utf-8", "")]
+    public void OfRDFormsDocument_ReadsTheMark_AndIsUtf8WithoutOne(string file, string encoding, string mark)
+    {
+        var bytes = Convert.FromHexString(file);
+
+        var actual = ModuleFileEncoding.OfRDFormsDocument(bytes);
+
+        Assert.AreEqual((encoding, mark), (actual.WebName, Convert.ToHexString(actual.GetPreamble())));
+        Assert.AreEqual("é", actual.GetString(bytes[actual.GetPreamble().Length..]));
+    }
+
+    [TestMethod]
+    public void OfRDFormsDocument_OneInACodePage_IsNotDecoded()
+        => Assert.ThrowsExactly<DecoderFallbackException>(() => ModuleFileEncoding.OfRDFormsDocument([0xE9]).GetString([0xE9]));
+
+    [TestMethod]
     [DataRow("EFBBBFE9")]
     [DataRow("FFFE00D8")]
     [DataRow("FFFE000000000011")]
