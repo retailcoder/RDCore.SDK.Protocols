@@ -22,6 +22,7 @@ public sealed class RefactorTextEditApplyTests
     [DataRow("a\n", "1:0-1:0=b", "a\nb", DisplayName = "after the last line end")]
     [DataRow("ab", "0:1-0:1=1|0:1-0:1=2", "a12b", DisplayName = "inserts at one position keep their order")]
     [DataRow("abc", "0:1-0:1=<|0:1-0:2=B|0:2-0:2=>", "a<B>c", DisplayName = "inserts at both ends of a replacement")]
+    [DataRow("abc\r\nd", "0:4-0:4=!|1:0-1:2147483647=D", "abc!\r\nD", DisplayName = "a character past the end of a line is that end")]
     [DataRow("\U0001F600b", "0:2-0:3=B", "\U0001F600B", DisplayName = "UTF-16 code units")]
     public void TheEdits_AreOfTheTextBeforeAnyOfThem(string text, string edits, string expected)
         => Assert.AreEqual(expected, RefactorTextEdit.Apply(text, Edits(edits)));
@@ -30,7 +31,6 @@ public sealed class RefactorTextEditApplyTests
     [DataRow("0:0-0:2=x|0:1-0:3=y", DisplayName = "overlapping")]
     [DataRow("0:0-0:3=x|0:1-0:1=y", DisplayName = "an insert inside a replacement")]
     [DataRow("0:2-0:1=x", DisplayName = "ends before it starts")]
-    [DataRow("0:4-0:4=x", DisplayName = "after the end of a line")]
     [DataRow("2:0-2:0=x", DisplayName = "after the last line")]
     public void EditsThatDoNotFitTheText_AreRefused(string edits)
         => Assert.Throws<ArgumentException>(() => RefactorTextEdit.Apply("abc\r\nd", Edits(edits)));

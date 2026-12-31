@@ -424,13 +424,13 @@ public sealed record class RefactorTextEdit
     /// <param name="text">The text, its lines ended by a carriage return and a line feed, a line feed, or a carriage return.</param>
     /// <param name="edits">
     /// The edits, in any order, their ranges positions of <paramref name="text"/> before any edit is made (a line and a character from 0, counted in UTF-16
-    /// code units); they do not overlap (<strong>LSP 3.17</strong> §TextEdit[]). Edits that insert at the same position are written in the order they are given,
+    /// code units), a character past the end of its line being that end (<strong>LSP 3.17</strong> §Position); they do not overlap (<strong>LSP 3.17</strong> §TextEdit[]). Edits that insert at the same position are written in the order they are given,
     /// and one that replaces the text that starts there is given after them.
     /// </param>
     /// <returns>The text with every edit made.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="edits"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Two of the edits overlap, or an edit ends before it starts.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">An edit is of a position the text does not have.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An edit is of a line the text does not have, or of a negative character.</exception>
     public static string Apply(string text, IReadOnlyList<RefactorTextEdit> edits)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -473,8 +473,8 @@ public sealed record class RefactorTextEdit
 
         int OffsetOf(SourcePosition position)
             => position.Line >= 0 && position.Line < lines.Count && position.Character >= 0
-                && position.Character <= lines[position.Line].End - lines[position.Line].Start
-                ? lines[position.Line].Start + position.Character
+                // compared as a length: a character of int.MaxValue is the end of any line.
+                ? lines[position.Line].Start + Math.Min(position.Character, lines[position.Line].End - lines[position.Line].Start)
                 : throw new ArgumentOutOfRangeException(nameof(edits), $"The text has no position {position}.");
     }
 }
