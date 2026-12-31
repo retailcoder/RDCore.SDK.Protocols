@@ -89,7 +89,8 @@ public sealed record class DesignerControlName
     /// forgets the panels that were selected when the text changes. After an edit of its own, it selects what <see cref="DesignerEditResult.Select"/> says.
     /// </para>
     /// <para>
-    /// The panel that is a container's own area, in which the controls directly in that container are laid out, is not counted: the container stands for it.
+    /// The panel that is the own area of the form or of a control, in which the controls directly in it are laid out, is not counted: the form or the control
+    /// stands for it. The own area of a page is counted, because no message names a page as a control.
     /// </para>
     /// <para>
     /// A <see cref="DesignerActionKind.Set"/> of the property <c>Name</c> gives the panel a name. The requests <c>rdcore/designer/events</c>,
@@ -201,7 +202,8 @@ public record class DesignerShowParams
     /// </summary>
     /// <remarks>
     /// The language server answers a client of a version before <see cref="DesignerServerCapability.Layout"/> without the panels that have no name: the
-    /// <see cref="DesignerControl.Parent"/> of a control in one is the nearest control around it that has a name, or the form.
+    /// <see cref="DesignerControl.Parent"/> of a control in one is the nearest control around it that has a name, or the form, and its
+    /// <see cref="DesignerControl.Page"/> is the page of that parent.
     /// </remarks>
     public int DesignerVersion { get; init; }
 }
@@ -376,8 +378,8 @@ public sealed record class DesignerControl
     public bool IsPanel { get; init; }
 
     /// <summary>
-    /// For a container that has rows and columns, its cells in the picture, one row after the other: a control in one is lined up from the cell's corner,
-    /// and not the container's. None for any other control.
+    /// For the form or a container that has rows and columns, its cells in the picture, one row after the other: a control in one is lined up from the cell's
+    /// corner, and not the container's. None for any other control, and for one that has pages: the panel that is the own area of a page has the page's cells.
     /// </summary>
     public IReadOnlyList<DesignerBounds> Cells { get; init; } = [];
 
@@ -1152,7 +1154,8 @@ public sealed record class DesignerAction
 
     /// <summary>
     /// For <see cref="DesignerActionKind.Move"/>, the slot of the container the controls go to (<see cref="DesignerDropSlot.Slot"/>). For
-    /// <see cref="DesignerActionKind.Add"/>, the slot the control goes to; <see langword="null"/> to add it after the others.
+    /// <see cref="DesignerActionKind.Add"/>, the slot the control goes to; <see langword="null"/> to add it after the others. A
+    /// <see cref="DesignerActionKind.Move"/> has one also when the slot is free, and is refused without one.
     /// </summary>
     /// <remarks>
     /// A slot is good for the text <c>rdcore/designer/drop</c> was sent, and no other: the client sends the action for that text, or not at all.
@@ -1307,6 +1310,10 @@ public sealed record class DesignerDropResult
     /// The picture of the container without the controls in it, over which a client slides them to their new places; <see langword="null"/> when there is none,
     /// and the client outlines the new places.
     /// </summary>
+    /// <remarks>
+    /// It covers the container's <see cref="DesignerControl.Client"/>, or the form's <see cref="DesignerControl.Bounds"/>, and its top left corner is the
+    /// corner of that rectangle.
+    /// </remarks>
     public DesignerPicture? Backdrop { get; init; }
 
     /// <summary>

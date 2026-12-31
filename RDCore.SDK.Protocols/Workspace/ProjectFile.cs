@@ -28,9 +28,9 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// <c>0.1.x</c> by the next. They read as the format 1.0 and an older one (<see cref="SchemaOf"/>), and are both the format 1.0. The format 1.1 adds the
     /// project's <c>build</c> section (<see cref="RDCoreProject.Build"/>), and the format 1.2 the project's <c>Make</c> section
     /// (<see cref="RDCoreProject.Make"/>), and the <c>build</c> section's <c>ConsoleApplication</c> output type
-    /// (<see cref="ProjectOutputType.ConsoleApplication"/>). The format 1.3 adds the references to other projects of the workspace (<see cref="RDCoreReference.IsProject"/>). The format 1.4 reads a reference written as its name alone, for a project file
-    /// written by hand; the platform writes every reference as an object, so a
-    /// project file it saves is read by every platform of the format 1.
+    /// (<see cref="ProjectOutputType.ConsoleApplication"/>). The format 1.3 adds the references to other projects of the workspace
+    /// (<see cref="RDCoreReference.IsProject"/>). The format 1.4 reads a reference written as its name alone, for a project file written by hand; the platform
+    /// writes every reference as an object, so a project file it saves is read by every platform of the format 1.
     /// </remarks>
     public const string SchemaVersion = "1.4";
 
