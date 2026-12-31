@@ -288,8 +288,9 @@ public sealed record class DesignerControl
     public DesignerPoint? Inside { get; init; }
 
     /// <summary>
-    /// For a container, the part of the picture its controls can show in: inside its border, and below its caption or its tabs; <see langword="null"/> for
-    /// the others, for the form, whose <see cref="Bounds"/> are that part, and where it is not known.
+    /// For a container, the part of the picture its controls can show in: inside its border, below its caption, beside its tabs, and no more of it than the
+    /// containers around it and the form show. Its four numbers are 0 where they show none of it. <see langword="null"/> for the others, for the form,
+    /// whose <see cref="Bounds"/> are that part, and where it is not known.
     /// </summary>
     public DesignerBounds? Client { get; init; }
 
