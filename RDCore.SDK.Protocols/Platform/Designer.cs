@@ -1470,8 +1470,12 @@ public sealed record class DesignerDropSlot
     public DesignerPoint? Origin { get; init; }
 
     /// <summary>
-    /// Where the controls land in the picture, in the order of the request, or where the control that is added does. None for a free slot.
+    /// Where the controls land in the picture, in the order of the request, or where the control that is added does.
     /// </summary>
+    /// <remarks>
+    /// For a free slot, they are where they are now, each with the size it has once it is let go there: a control that leaves a panel does not keep a
+    /// size that the panel gave it. None for a control that is added, which has its class's size.
+    /// </remarks>
     public IReadOnlyList<DesignerMove> Place { get; init; } = [];
 
     /// <summary>
