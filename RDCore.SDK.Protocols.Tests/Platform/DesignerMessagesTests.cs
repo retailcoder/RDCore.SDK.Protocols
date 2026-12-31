@@ -50,6 +50,7 @@ public sealed class DesignerMessagesTests
                 {
                     Control = Tabs, ClassName = "MultiPage", Parent = new DesignerControlName { Name = "Box" }, Page = 0,
                     Bounds = new DesignerBounds { Left = 1, Top = 2, Width = 3, Height = 4.5 }, CanMove = true, Pages = ["A", "B"], SelectedPage = 1,
+                    Client = new DesignerBounds { Left = 1.5, Top = 3, Width = 2, Height = 3.5 },
                     Range = new SourceRange(1, 2, 3, 5), StandIn = "why", TabIndex = 3, IsTabStop = true,
                 },
             ],
@@ -59,11 +60,11 @@ public sealed class DesignerMessagesTests
         {
           "picture": {"width":30,"height":15,"scale":1.5,"png":"AQID"},
           "controls": [
-            {"control":null,"className":"Form","parent":null,"page":null,"bounds":{"left":0,"top":0,"width":20,"height":10},"inside":{"left":0,"top":22},
+            {"control":null,"className":"Form","parent":null,"page":null,"bounds":{"left":0,"top":0,"width":20,"height":10},"inside":{"left":0,"top":22},"client":null,
              "range":null,"isShown":true,"isContainer":true,"canMove":false,"canResize":true,"pages":[],"selectedPage":null,"standIn":null,
              "tabIndex":null,"isTabStop":false},
             {"control":{"name":"Tabs","index":2},"className":"MultiPage","parent":{"name":"Box","index":null},"page":0,
-             "bounds":{"left":1,"top":2,"width":3,"height":4.5},"inside":null,
+             "bounds":{"left":1,"top":2,"width":3,"height":4.5},"inside":null,"client":{"left":1.5,"top":3,"width":2,"height":3.5},
              "range":{"start":{"line":1,"character":2},"end":{"line":3,"character":5},"isEmpty":false},
              "isShown":false,"isContainer":false,"canMove":true,"canResize":false,"pages":["A","B"],"selectedPage":1,"standIn":"why",
              "tabIndex":3,"isTabStop":true}
@@ -127,6 +128,10 @@ public sealed class DesignerMessagesTests
         {"properties":[{"name":"Align","category":"Layout","description":"Where.","value":"1","display":"Top","isDefault":true,"isInherited":true,
          "editor":"{{{name}}}","choices":[{"value":"1","label":"1 - Top"}],"isReadOnly":true,"font":null,"pictureFiles":null}],"problem":null}
         """);
+
+    [TestMethod]
+    public void AContainerFromAServerWithoutClientAreas_HasNone() => Assert.IsNull(
+        JsonSerializer.Deserialize<DesignerControl>("""{"className":"Frame","inside":{"left":1,"top":2},"isContainer":true}""", RDCorePlatformJson.Options)!.Client);
 
     // what a client of this version reads from a later language server: "knobs" stands for an editor no version has.
     [TestMethod]
