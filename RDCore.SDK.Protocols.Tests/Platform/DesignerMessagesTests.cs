@@ -31,8 +31,9 @@ public sealed class DesignerMessagesTests
             Text = "<Form/>",
             Scale = 1.5,
             Pages = [new DesignerPage { Control = Tabs, Page = 1 }],
+            IsDark = true,
         },
-        """{"uri":"file:///c:/w/Form1.xaml","text":"<Form/>","scale":1.5,"pages":[{"control":{"name":"Tabs","index":2},"page":1}]}""");
+        """{"uri":"file:///c:/w/Form1.xaml","text":"<Form/>","scale":1.5,"pages":[{"control":{"name":"Tabs","index":2},"page":1}],"isDark":true}""");
 
     [TestMethod]
     public void AShowAnswer_HasItsPictureInBase64_AndNullForTheForm() => AssertJson(
@@ -52,26 +53,30 @@ public sealed class DesignerMessagesTests
                     Bounds = new DesignerBounds { Left = 1, Top = 2, Width = 3, Height = 4.5 }, CanMove = true, Pages = ["A", "B"], SelectedPage = 1,
                     Client = new DesignerBounds { Left = 1.5, Top = 3, Width = 2, Height = 3.5 },
                     Range = new SourceRange(1, 2, 3, 5), StandIn = "why", TabIndex = 3, IsTabStop = true,
+                    Handles = [DesignerSide.Right], Tabs = [new DesignerBounds { Left = 1, Top = 2, Width = 1.5, Height = 1 }, new DesignerBounds()],
                 },
             ],
             Errors = [new DesignerError { Range = new SourceRange(1, 2, 1, 5), Message = "wrong" }],
+            IsOutsideProject = true,
         },
         """
         {
           "picture": {"width":30,"height":15,"scale":1.5,"png":"AQID"},
           "controls": [
             {"control":null,"className":"Form","parent":null,"page":null,"bounds":{"left":0,"top":0,"width":20,"height":10},"inside":{"left":0,"top":22},"client":null,
-             "range":null,"isShown":true,"isContainer":true,"canMove":false,"canResize":true,"pages":[],"selectedPage":null,"standIn":null,
+             "range":null,"isShown":true,"isContainer":true,"canMove":false,"canResize":true,"handles":[],"pages":[],"tabs":[],"selectedPage":null,"standIn":null,
              "tabIndex":null,"isTabStop":false},
             {"control":{"name":"Tabs","index":2},"className":"MultiPage","parent":{"name":"Box","index":null},"page":0,
              "bounds":{"left":1,"top":2,"width":3,"height":4.5},"inside":null,"client":{"left":1.5,"top":3,"width":2,"height":3.5},
              "range":{"start":{"line":1,"character":2},"end":{"line":3,"character":5},"isEmpty":false},
-             "isShown":false,"isContainer":false,"canMove":true,"canResize":false,"pages":["A","B"],"selectedPage":1,"standIn":"why",
+             "isShown":false,"isContainer":false,"canMove":true,"canResize":false,"handles":["right"],"pages":["A","B"],
+             "tabs":[{"left":1,"top":2,"width":1.5,"height":1},{"left":0,"top":0,"width":0,"height":0}],"selectedPage":1,"standIn":"why",
              "tabIndex":3,"isTabStop":true}
           ],
           "errors": [{"range":{"start":{"line":1,"character":2},"end":{"line":1,"character":5},"isEmpty":false},"message":"wrong"}],
           "problem": null,
-          "upgrade": null
+          "upgrade": null,
+          "isOutsideProject": true
         }
         """);
 
@@ -90,7 +95,7 @@ public sealed class DesignerMessagesTests
         },
         """
         {"picture":null,"controls":[],"errors":[],"problem":null,
-         "upgrade":{"notes":[{"uri":"file:///c:/w/Form1.rdform","line":11,"text":"this"},{"uri":null,"line":null,"text":"that"}]}}
+         "upgrade":{"notes":[{"uri":"file:///c:/w/Form1.rdform","line":11,"text":"this"},{"uri":null,"line":null,"text":"that"}]},"isOutsideProject":false}
         """);
 
     [TestMethod]
@@ -98,8 +103,9 @@ public sealed class DesignerMessagesTests
         new DesignerPropertiesParams
         {
             Uri = new Uri("file:///c:/w/Form1.xaml"), Text = "<Form/>", Controls = [Tabs], DesignerVersion = DesignerServerCapability.Format,
+            IsDark = true,
         },
-        """{"uri":"file:///c:/w/Form1.xaml","text":"<Form/>","controls":[{"name":"Tabs","index":2}],"designerVersion":4}""");
+        """{"uri":"file:///c:/w/Form1.xaml","text":"<Form/>","controls":[{"name":"Tabs","index":2}],"designerVersion":4,"isDark":true}""");
 
     [TestMethod]
     [DataRow(DesignerEditor.None, "none")]
@@ -126,8 +132,26 @@ public sealed class DesignerMessagesTests
         },
         $$$"""
         {"properties":[{"name":"Align","category":"Layout","description":"Where.","value":"1","display":"Top","isDefault":true,"isInherited":true,
-         "editor":"{{{name}}}","choices":[{"value":"1","label":"1 - Top"}],"isReadOnly":true,"font":null,"pictureFiles":null}],"problem":null}
+         "editor":"{{{name}}}","choices":[{"value":"1","label":"1 - Top","color":null}],"isReadOnly":true,"font":null,"pictureFiles":null}],"problem":null}
         """);
+
+    [TestMethod]
+    public void AColorToChoose_SaysWhatItLooksLike() => AssertJson(
+        new DesignerChoice { Value = "Window", Label = "Window background", Color = "#1E1E1E" },
+        """{"value":"Window","label":"Window background","color":"#1E1E1E"}""");
+
+    [TestMethod]
+    [DataRow(DesignerSide.Unknown, "unknown")]
+    [DataRow(DesignerSide.Left, "left")]
+    [DataRow(DesignerSide.Top, "top")]
+    [DataRow(DesignerSide.Right, "right")]
+    [DataRow(DesignerSide.Bottom, "bottom")]
+    public void ASide_IsWrittenByName(DesignerSide side, string name) => AssertJson(side, $"\"{name}\"");
+
+    [TestMethod]
+    public void ASideThisVersionDoesNotHave_IsReadAsUnknown_AndTheOthersAreRead()
+        => Assert.AreSequenceEqual([DesignerSide.Unknown, DesignerSide.Bottom],
+            JsonSerializer.Deserialize<DesignerControl>("""{"handles":["corner","bottom"]}""", RDCorePlatformJson.Options)!.Handles);
 
     [TestMethod]
     public void AContainerFromAServerWithoutClientAreas_HasNone() => Assert.IsNull(
@@ -351,11 +375,17 @@ public sealed class DesignerMessagesTests
     [TestMethod]
     public void TheCapability_SaysItsVersion() => AssertJson(new DesignerServerCapability { Version = DesignerServerCapability.Format }, """{"version":4}""");
 
-    // the messages of version 3, whole. A client or a server of this version reads them, and what it writes back is them again: a member it adds has a
+    // the messages of version 3 that later versions add to, whole. A client or a server of this version reads them, and what it writes back is them again: a member it adds has a
     // value that says nothing, and none is renamed, left out or of another type, which a client or a server of version 3 would not read.
     [TestMethod]
-    [DataRow(typeof(DesignerShowResult), """{"picture":null,"controls":[],"errors":[],"problem":"why"}""", "upgrade: null")]
-    [DataRow(typeof(DesignerPropertiesParams), """{"uri":"file:///c:/w/A.xaml","text":"<Form/>","controls":[]}""", "designerVersion: 0")]
+    [DataRow(typeof(DesignerShowResult), """{"picture":null,"controls":[],"errors":[],"problem":"why"}""", "upgrade: null, isOutsideProject: false")]
+    [DataRow(typeof(DesignerPropertiesParams), """{"uri":"file:///c:/w/A.xaml","text":"<Form/>","controls":[]}""", "designerVersion: 0, isDark: false")]
+    [DataRow(typeof(DesignerShowParams), """{"uri":"file:///c:/w/A.xaml","text":"<Form/>","scale":1.5,"pages":[]}""", "isDark: false")]
+    [DataRow(typeof(DesignerControl), """
+        {"control":null,"className":"Frame","parent":null,"page":1,"bounds":{"left":1,"top":2,"width":3,"height":4},"inside":{"left":1,"top":2},"range":null,
+         "isShown":true,"isContainer":true,"canMove":true,"canResize":true,"pages":["A"],"selectedPage":0,"standIn":"why","tabIndex":3,"isTabStop":true}
+        """, "client: null, handles: [], tabs: []")]
+    [DataRow(typeof(DesignerChoice), """{"value":"1","label":"1 - Top"}""", "color: null")]
     [DataRow(typeof(DesignerProperty), """
         {"name":"Font","category":"c","description":"d","value":"v","display":"e","isDefault":true,"editor":"font","choices":[],"isReadOnly":true,"font":null}
         """, "isInherited: false, pictureFiles: null")]

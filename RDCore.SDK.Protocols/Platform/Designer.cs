@@ -36,7 +36,10 @@ public sealed record class DesignerServerCapability
     /// The version of a language server whose designer edits what the form format 2026.1 has: the sides a control holds on to
     /// (<see cref="DesignerEditor.Sides"/>), pictures by path (<see cref="DesignerEditor.Picture"/>), inherited values
     /// (<see cref="DesignerProperty.IsInherited"/>), the order of the controls (<see cref="DesignerActionKind.Order"/>), and the upgrade of a form in an
-    /// earlier format (<see cref="DesignerShowResult.Upgrade"/>, <see cref="DesignerActionKind.Upgrade"/>).
+    /// earlier format (<see cref="DesignerShowResult.Upgrade"/>, <see cref="DesignerActionKind.Upgrade"/>). It shows a form in light or dark
+    /// (<see cref="DesignerShowParams.IsDark"/>), and says the colors to choose from (<see cref="DesignerChoice.Color"/>), the tabs of the pages
+    /// (<see cref="DesignerControl.Tabs"/>), the sides a docked control is sized by (<see cref="DesignerControl.Handles"/>) and that a form is in no project
+    /// (<see cref="DesignerShowResult.IsOutsideProject"/>).
     /// </summary>
     public const int Format = 4;
 
@@ -156,6 +159,13 @@ public record class DesignerShowParams
     /// The pages the user chose to look at, which the document does not say; a control that is not here shows the page its document selects.
     /// </summary>
     public IReadOnlyList<DesignerPage> Pages { get; init; } = [];
+
+    /// <summary>
+    /// Whether the user looks at the picture in a dark theme, in which a form whose <c>Theme</c> is <c>System</c> is drawn dark; <see langword="false"/>, which
+    /// a client that does not know the member sends by leaving it out, draws it light. A form whose <c>Theme</c> is <c>Light</c> or <c>Dark</c> is drawn as
+    /// it says.
+    /// </summary>
+    public bool IsDark { get; init; }
 }
 
 /// <summary>
@@ -188,6 +198,12 @@ public sealed record class DesignerShowResult
     /// to offer. The client makes the upgrade with a <see cref="DesignerActionKind.Upgrade"/>.
     /// </summary>
     public DesignerUpgrade? Upgrade { get; init; }
+
+    /// <summary>
+    /// Whether the form can be added to a project of the workspace, none of which has it. The client offers to add it, and does so by telling the language
+    /// server of the form's module as a file that was created (<see cref="DesignerFilesParams.Created"/>).
+    /// </summary>
+    public bool IsOutsideProject { get; init; }
 }
 
 /// <summary>
@@ -320,6 +336,12 @@ public sealed record class DesignerControl
     public bool CanResize { get; init; }
 
     /// <summary>
+    /// The sides the user can drag to change its size, where <see cref="CanResize"/> is <see langword="true"/>: one for a docked control, whose other sides
+    /// its container decides. None when every side and every corner can be dragged.
+    /// </summary>
+    public IReadOnlyList<DesignerSide> Handles { get; init; } = [];
+
+    /// <summary>
     /// The controls that contain this one, such as the Frame it is in and the Frame around that one.
     /// </summary>
     /// <param name="controls">The controls of the form (<see cref="DesignerShowResult.Controls"/>).</param>
@@ -341,6 +363,16 @@ public sealed record class DesignerControl
     /// The labels of its pages, for a control that has some: a MultiPage, an SSTab.
     /// </summary>
     public IReadOnlyList<string> Pages { get; init; } = [];
+
+    /// <summary>
+    /// Where the tab of each of its <see cref="Pages"/> is in the picture, in the same order. The four numbers of a tab the picture does not show are 0. None
+    /// for a control without pages, and where it is not known.
+    /// </summary>
+    /// <remarks>
+    /// A client shows the page of a tab the user clicks by asking for the picture again (<see cref="DesignerShowParams.Pages"/>). A TabStrip has none: its
+    /// tabs change nothing in the form.
+    /// </remarks>
+    public IReadOnlyList<DesignerBounds> Tabs { get; init; } = [];
 
     /// <summary>
     /// The page the picture shows, from 0; <see langword="null"/> for a control without pages.
@@ -406,6 +438,12 @@ public record class DesignerPropertiesParams
     /// be typed, as <see cref="DesignerEditor.Sides"/> and <see cref="DesignerEditor.Picture"/>, and <see cref="DesignerEditor.None"/> in place of any other.
     /// </remarks>
     public int DesignerVersion { get; init; }
+
+    /// <summary>
+    /// Whether the user looks at the form in a dark theme, as <see cref="DesignerShowParams.IsDark"/> has it: it decides the
+    /// <see cref="DesignerChoice.Color"/> of a system color.
+    /// </summary>
+    public bool IsDark { get; init; }
 }
 
 /// <summary>
@@ -504,6 +542,46 @@ public enum DesignerEditor
 }
 
 /// <summary>
+/// A side of a control.
+/// </summary>
+/// <remarks>
+/// Written by name on the wire (<c>"left"</c>), unlike most enumerations of the protocol. A name that is not one of these is read as <see cref="Unknown"/>.
+/// </remarks>
+[JsonConverter(typeof(DesignerSideJsonConverter))]
+public enum DesignerSide
+{
+    /// <summary>
+    /// No side, or one this version does not have.
+    /// </summary>
+    [JsonStringEnumMemberName("unknown")]
+    Unknown = 0,
+
+    /// <summary>
+    /// The left side.
+    /// </summary>
+    [JsonStringEnumMemberName("left")]
+    Left = 1,
+
+    /// <summary>
+    /// The top side.
+    /// </summary>
+    [JsonStringEnumMemberName("top")]
+    Top = 2,
+
+    /// <summary>
+    /// The right side.
+    /// </summary>
+    [JsonStringEnumMemberName("right")]
+    Right = 3,
+
+    /// <summary>
+    /// The bottom side.
+    /// </summary>
+    [JsonStringEnumMemberName("bottom")]
+    Bottom = 4,
+}
+
+/// <summary>
 /// Reads and writes an enumeration by name, and reads a name or a number this version does not have as one value of it, so that the rest of the message is read.
 /// </summary>
 /// <typeparam name="TEnum">The enumeration.</typeparam>
@@ -538,6 +616,11 @@ internal sealed class DesignerEditorJsonConverter() : LenientEnumJsonConverter<D
 /// Reads an action this version does not have as <see cref="DesignerActionKind.Unknown"/>.
 /// </summary>
 internal sealed class DesignerActionKindJsonConverter() : LenientEnumJsonConverter<DesignerActionKind>(DesignerActionKind.Unknown);
+
+/// <summary>
+/// Reads a side this version does not have as <see cref="DesignerSide.Unknown"/>.
+/// </summary>
+internal sealed class DesignerSideJsonConverter() : LenientEnumJsonConverter<DesignerSide>(DesignerSide.Unknown);
 
 /// <summary>
 /// One property in a designer's list.
@@ -695,6 +778,15 @@ public sealed record class DesignerChoice
     /// What a list shows for it.
     /// </summary>
     public string Label { get; init; } = string.Empty;
+
+    /// <summary>
+    /// For a color, what a list shows beside its label, written <c>#RRGGBB</c>; <see langword="null"/> for any other value.
+    /// </summary>
+    /// <remarks>
+    /// The system colors are those of the light theme or of the dark one, as the request says (<see cref="DesignerPropertiesParams.IsDark"/>). A value of
+    /// the property (<see cref="DesignerProperty.Value"/>) that is one of its choices has the color of that choice.
+    /// </remarks>
+    public string? Color { get; init; }
 }
 
 /// <summary>
