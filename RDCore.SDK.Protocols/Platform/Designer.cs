@@ -977,6 +977,15 @@ public sealed record class DesignerChoice
 public record class DesignerToolboxParams
 {
     /// <summary>
+    /// The address of the <c>.xaml</c> document of the form the controls are for, whose project can have classes of controls of its own;
+    /// <see langword="null"/>, which a client that does not know the member sends by leaving it out, for the classes that every form can have.
+    /// </summary>
+    /// <remarks>
+    /// The classes are those of one project at the time of the request: a client that sends the address asks for each form it shows.
+    /// </remarks>
+    public Uri? Uri { get; init; }
+
+    /// <summary>
     /// The version of the designer the client was made for (<see cref="DesignerServerCapability.Version"/>); 0, which a client made for a version before
     /// <see cref="DesignerServerCapability.Layout"/> sends by leaving it out.
     /// </summary>

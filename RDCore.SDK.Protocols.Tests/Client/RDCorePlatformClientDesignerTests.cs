@@ -36,7 +36,7 @@ public sealed class RDCorePlatformClientDesignerTests
             "rdcore/designer/show a, rdcore/designer/properties b, rdcore/designer/toolbox {}, rdcore/designer/edit c, rdcore/designer/handler d, "
             + "rdcore/designer/events e, rdcore/designer/rename f, rdcore/designer/newForm {\"folder\":\"file:///c:/w/Form1.xaml\",\"name\":null}, "
             + "rdcore/designer/files {\"created\":[\"file:///c:/w/Form1.xaml\"],\"deleted\":[]}, "
-            + "rdcore/designer/toolbox {\"designerVersion\":5}, rdcore/designer/drop g, rdcore/designer/copy h",
+            + "rdcore/designer/toolbox {\"uri\":null,\"designerVersion\":5}, rdcore/designer/drop g, rdcore/designer/copy h",
             string.Join(", ", channel.Sent));
     }
 
