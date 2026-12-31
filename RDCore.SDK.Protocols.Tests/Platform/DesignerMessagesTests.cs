@@ -70,12 +70,12 @@ public sealed class DesignerMessagesTests
           "picture": {"width":30,"height":15,"scale":1.5,"png":"AQID"},
           "controls": [
             {"control":null,"className":"Form","label":null,"parent":null,"page":null,"bounds":{"left":0,"top":0,"width":20,"height":10},"inside":{"left":0,"top":22},"client":null,
-             "range":null,"isShown":true,"isContainer":true,"isPanel":false,"cells":[],"cell":null,"canMove":false,"isPlaced":false,"canResize":true,"handles":[],"pages":[],"tabs":[],"selectedPage":null,"standIn":null,
+             "range":null,"isShown":true,"isContainer":true,"isPanel":false,"placesControls":false,"cells":[],"cell":null,"canMove":false,"isPlaced":false,"canResize":true,"handles":[],"pages":[],"tabs":[],"selectedPage":null,"standIn":null,
              "tabIndex":null,"isTabStop":false},
             {"control":{"name":"Tabs","index":2,"panel":null},"className":"MultiPage","label":null,"parent":{"name":"Box","index":null,"panel":null},"page":0,
              "bounds":{"left":1,"top":2,"width":3,"height":4.5},"inside":null,"client":{"left":1.5,"top":3,"width":2,"height":3.5},
              "range":{"start":{"line":1,"character":2},"end":{"line":3,"character":5},"isEmpty":false},
-             "isShown":false,"isContainer":false,"isPanel":false,"cells":[],"cell":null,"canMove":true,"isPlaced":false,"canResize":false,"handles":["right"],"pages":["A","B"],
+             "isShown":false,"isContainer":false,"isPanel":false,"placesControls":false,"cells":[],"cell":null,"canMove":true,"isPlaced":false,"canResize":false,"handles":["right"],"pages":["A","B"],
              "tabs":[{"left":1,"top":2,"width":1.5,"height":1},{"left":0,"top":0,"width":0,"height":0}],"selectedPage":1,"standIn":"why",
              "tabIndex":3,"isTabStop":true}
           ],
@@ -91,11 +91,11 @@ public sealed class DesignerMessagesTests
         new DesignerControl
         {
             Control = Panel, ClassName = "GridPanel", Label = "(GridPanel: cmdOK)", Parent = new DesignerControlName { Panel = 1 }, IsContainer = true,
-            IsPanel = true, Cells = [new DesignerBounds { Width = 5, Height = 6 }, new DesignerBounds { Left = 5, Width = 7, Height = 6 }], Cell = 1, IsPlaced = true,
+            IsPanel = true, PlacesControls = true, Cells = [new DesignerBounds { Width = 5, Height = 6 }, new DesignerBounds { Left = 5, Width = 7, Height = 6 }], Cell = 1, IsPlaced = true,
         },
         """
         {"control":{"name":"","index":null,"panel":0},"className":"GridPanel","label":"(GridPanel: cmdOK)","parent":{"name":"","index":null,"panel":1},"page":null,
-         "bounds":{"left":0,"top":0,"width":0,"height":0},"inside":null,"client":null,"range":null,"isShown":false,"isContainer":true,"isPanel":true,
+         "bounds":{"left":0,"top":0,"width":0,"height":0},"inside":null,"client":null,"range":null,"isShown":false,"isContainer":true,"isPanel":true,"placesControls":true,
          "cells":[{"left":0,"top":0,"width":5,"height":6},{"left":5,"top":0,"width":7,"height":6}],"cell":1,"canMove":false,"isPlaced":true,"canResize":false,
          "handles":[],"pages":[],"tabs":[],"selectedPage":null,"standIn":null,"tabIndex":null,"isTabStop":false}
         """);
@@ -537,7 +537,7 @@ public sealed class DesignerMessagesTests
     [DataRow(typeof(DesignerControl), """
         {"control":null,"className":"Frame","parent":null,"page":1,"bounds":{"left":1,"top":2,"width":3,"height":4},"inside":{"left":1,"top":2},"range":null,
          "isShown":true,"isContainer":true,"canMove":true,"canResize":true,"pages":["A"],"selectedPage":0,"standIn":"why","tabIndex":3,"isTabStop":true}
-        """, "label: null, client: null, isPanel: false, cells: [], cell: null, isPlaced: false, handles: [], tabs: []")]
+        """, "label: null, client: null, isPanel: false, placesControls: false, cells: [], cell: null, isPlaced: false, handles: [], tabs: []")]
     [DataRow(typeof(DesignerChoice), """{"value":"1","label":"1 - Top"}""", "color: null")]
     [DataRow(typeof(DesignerProperty), """
         {"name":"Font","category":"c","description":"d","value":"v","display":"e","isDefault":true,"editor":"font","choices":[],"isReadOnly":true,"font":null}

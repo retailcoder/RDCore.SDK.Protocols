@@ -378,9 +378,19 @@ public sealed record class DesignerControl
     public bool IsPanel { get; init; }
 
     /// <summary>
+    /// For a container, whether it decides the place of every control in it, as a StackPanel and a WrapPanel do: nothing in it is lined up on a grid.
+    /// <see langword="false"/> for one that has a place where the user lets a control go, such as a cell or the middle of a DockPanel.
+    /// </summary>
+    public bool PlacesControls { get; init; }
+
+    /// <summary>
     /// For the form or a container that has rows and columns, its cells in the picture, one row after the other: a control in one is lined up from the cell's
     /// corner, and not the container's. None for any other control, and for one that has pages: the panel that is the own area of a page has the page's cells.
     /// </summary>
+    /// <remarks>
+    /// An empty cell or panel is drawn larger than it is when the form runs, where it would be too small to take the mouse. The rectangles are as drawn, here
+    /// and in <see cref="Bounds"/>, <see cref="Client"/> and <see cref="DesignerDropSlot.Zone"/>.
+    /// </remarks>
     public IReadOnlyList<DesignerBounds> Cells { get; init; } = [];
 
     /// <summary>
@@ -1443,6 +1453,10 @@ public sealed record class DesignerDropSlot
     /// <summary>
     /// The part of the picture where the mouse means this slot.
     /// </summary>
+    /// <remarks>
+    /// Together, the zones cover all of the container that the picture shows (<see cref="DesignerControl.Client"/>, or the form's
+    /// <see cref="DesignerControl.Bounds"/>), so that the mouse means a slot wherever it is in it.
+    /// </remarks>
     public DesignerBounds Zone { get; init; } = new();
 
     /// <summary>
