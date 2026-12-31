@@ -79,6 +79,22 @@ public sealed record class ProgramInvocationResult
     public string? RefusedArgument { get; init; }
 
     /// <summary>
+    /// The programmatic name of the module <see cref="ErrorLine"/> is a line of. Empty when <see cref="ErrorLine"/> is <c>-1</c>.
+    /// </summary>
+    public string ErrorModule { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The line that raised the run-time error, zero-based, in the source file of <see cref="ErrorModule"/> as the program was composed from it. <c>-1</c> for
+    /// any other outcome, for an error that no code of the program raised, such as an argument that does not convert to its parameter's type, and in a result
+    /// from a runtime that does not know this member.
+    /// </summary>
+    /// <remarks>
+    /// An error that a handler raises again with <c>Err.Raise</c> is a new error, and the line is the handler's. An error that a member of a library raises is
+    /// at the statement that called the member. The place is for the log of a host that serves visitors, and not for its responses.
+    /// </remarks>
+    public int ErrorLine { get; init; } = -1;
+
+    /// <summary>
     /// A procedure that completed and returned a value.
     /// </summary>
     /// <param name="value">The value, as JSON; <see langword="null"/> for <c>Empty</c>, <c>Null</c> and <c>Nothing</c>.</param>
