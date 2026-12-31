@@ -1032,8 +1032,9 @@ public enum DesignerActionKind
     /// Adds the controls of a text (<see cref="DesignerAction.Elements"/>), such as one <c>rdcore/designer/copy</c> answered, whichever form it is of.
     /// </summary>
     /// <remarks>
-    /// A control whose name the form already has gets a new name. <see cref="DesignerEditResult.Select"/> has the controls that were added. A text that is
-    /// not of controls the container can hold is refused, and nothing is added.
+    /// A control whose name the form already has gets a new name, and none becomes an element of a control array.
+    /// <see cref="DesignerEditResult.Select"/> has the controls that were added. A text that is not of controls the container can hold is refused, and
+    /// nothing is added.
     /// </remarks>
     [JsonStringEnumMemberName("paste")]
     Paste = 9,
