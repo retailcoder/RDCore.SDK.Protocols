@@ -86,7 +86,6 @@ public sealed class DesignerMessagesTests
         }
         """);
 
-    // two controls in the second cell of a grid: a panel without a name, and what is in it.
     [TestMethod]
     public void APanelWithoutAName_IsKnownByItsNumber_AlsoAsAParent() => AssertJson(
         new DesignerControl

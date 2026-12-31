@@ -424,8 +424,9 @@ public sealed record class RefactorTextEdit
     /// <param name="text">The text, its lines ended by a carriage return and a line feed, a line feed, or a carriage return.</param>
     /// <param name="edits">
     /// The edits, in any order, their ranges positions of <paramref name="text"/> before any edit is made (a line and a character from 0, counted in UTF-16
-    /// code units), a character past the end of its line being that end (<strong>LSP 3.17</strong> §Position); they do not overlap (<strong>LSP 3.17</strong> §TextEdit[]). Edits that insert at the same position are written in the order they are given,
-    /// and one that replaces the text that starts there is given after them.
+    /// code units), a character past the end of its line being that end (<strong>LSP 3.17</strong> §Position); they do not overlap
+    /// (<strong>LSP 3.17</strong> §TextEdit[]). Edits that insert at the same position are written in the order they are given, and one that replaces the
+    /// text that starts there is given after them.
     /// </param>
     /// <returns>The text with every edit made.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="edits"/> is <see langword="null"/>.</exception>
