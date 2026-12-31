@@ -154,6 +154,16 @@ public record class DebugStackFrame(int Id, string Procedure, string Module, int
     /// <see langword="false"/> for every activation of a program that handles no such event.
     /// </remarks>
     public bool BeginsAnEvent { get; init; }
+
+    /// <summary>
+    /// The address of the document that <see cref="Line"/> and <see cref="Character"/> are in; <see langword="null"/> when it is not known, and from a
+    /// runtime that does not say it.
+    /// </summary>
+    /// <remarks>
+    /// Two projects of a workspace can each have a module of one name, which <see cref="Module"/> does not tell apart. A client that is not told the document
+    /// finds it by the module's name.
+    /// </remarks>
+    public Uri? DocumentUri { get; init; }
 }
 
 /// <summary>
