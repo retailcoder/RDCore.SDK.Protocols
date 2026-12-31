@@ -18,7 +18,7 @@ namespace RDCore.SDK.Client;
 /// <item><description>member names in <c>camelCase</c>, read regardless of case;</description></item>
 /// <item><description>enumerations as their <em>numeric</em> value, except where a type or a member says otherwise with a converter,
 /// which writes it by name (<see cref="Platform.Protocol.RubberduckIndenterSettingsSource"/>, <see cref="Platform.Protocol.KeyEditsKind"/>, <see cref="Platform.Protocol.DesignerEditor"/>,
-/// <see cref="Platform.Protocol.DesignerActionKind"/>, the records of the assistant tools);</description></item>
+/// <see cref="Platform.Protocol.DesignerActionKind"/>, <see cref="Platform.Protocol.DesignerSide"/>, <see cref="Platform.Protocol.DesignerArrangement"/>, the records of the assistant tools);</description></item>
 /// <item><description><see langword="null"/> members written as <c>null</c>, except the capability groups of <see cref="CorePlatformClientCapabilities"/>, which are left out;</description></item>
 /// <item><description>a <see cref="Uri"/> as its original text, read back as an absolute URI wherever one can be made of it (a rooted path, on any platform), and <see cref="Model.Source.SourcePosition"/> as an LSP position (<c>{ "line": 0, "character": 0 }</c>);</description></item>
 /// <item><description><see cref="Model.Source.SourceRange"/> as an LSP range with one more member, <c>isEmpty</c>, which a reader ignores:

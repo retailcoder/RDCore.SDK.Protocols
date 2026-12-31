@@ -217,7 +217,7 @@ public static class RDCorePlatformProtocol
     public const string DesignerProperties = "rdcore/designer/properties";
 
     /// <summary>
-    /// Asks the language server for the controls that can be added to a form. See <see cref="Platform.Protocol.DesignerToolboxResult"/>.
+    /// Asks the language server for the controls that can be added to a form. See <see cref="Platform.Protocol.DesignerToolboxParams"/>.
     /// </summary>
     public const string DesignerToolbox = "rdcore/designer/toolbox";
 
@@ -250,4 +250,14 @@ public static class RDCorePlatformProtocol
     /// Tells the language server of the files a client has created and deleted. See <see cref="Platform.Protocol.DesignerFilesParams"/>.
     /// </summary>
     public const string DesignerFiles = "rdcore/designer/files";
+
+    /// <summary>
+    /// Asks the language server where controls can go in a container of a form. See <see cref="Platform.Protocol.DesignerDropParams"/>.
+    /// </summary>
+    public const string DesignerDrop = "rdcore/designer/drop";
+
+    /// <summary>
+    /// Asks the language server for the text that copies controls of a form. See <see cref="Platform.Protocol.DesignerCopyParams"/>.
+    /// </summary>
+    public const string DesignerCopy = "rdcore/designer/copy";
 }

@@ -44,8 +44,16 @@ public sealed record class DesignerServerCapability
     public const int Format = 4;
 
     /// <summary>
-    /// The version the language server serves: <see cref="Preview"/>, <see cref="Edits"/>, <see cref="Code"/> or <see cref="Format"/>. A later version
-    /// answers the requests of the earlier ones.
+    /// The version of a language server whose designer lays out a form: it shows the panels without a name (<see cref="DesignerControlName.Panel"/>), says
+    /// where dragged controls can go (<c>rdcore/designer/drop</c>), copies controls (<c>rdcore/designer/copy</c>), and makes the edits
+    /// <see cref="DesignerActionKind.Move"/>, <see cref="DesignerActionKind.Step"/>, <see cref="DesignerActionKind.Arrange"/> and
+    /// <see cref="DesignerActionKind.Paste"/>.
+    /// </summary>
+    public const int Layout = 5;
+
+    /// <summary>
+    /// The version the language server serves: <see cref="Preview"/>, <see cref="Edits"/>, <see cref="Code"/>, <see cref="Format"/> or
+    /// <see cref="Layout"/>. A later version answers the requests of the earlier ones.
     /// </summary>
     /// <remarks>
     /// A client that does not see the <c>initialize</c> result reads it in <see cref="DesignerToolboxResult.DesignerVersion"/>.
@@ -54,7 +62,7 @@ public sealed record class DesignerServerCapability
 }
 
 /// <summary>
-/// What a control of a form is known by: its name, and its index in a control array.
+/// What a control of a form is known by: its name, and its index in a control array; or, for a panel without a name, its number.
 /// </summary>
 /// <remarks>
 /// The form itself has none: where a message has one of these, <see langword="null"/> is the form.
@@ -62,7 +70,7 @@ public sealed record class DesignerServerCapability
 public sealed record class DesignerControlName
 {
     /// <summary>
-    /// The name of the control.
+    /// The name of the control; empty for a panel without a name (<see cref="Panel"/>).
     /// </summary>
     public string Name { get; init; } = string.Empty;
 
@@ -70,6 +78,26 @@ public sealed record class DesignerControlName
     /// The index of the control in its control array; <see langword="null"/> outside one.
     /// </summary>
     public int? Index { get; init; }
+
+    /// <summary>
+    /// For a panel without a name, its number among those of the document, from 0 in the order the document writes them; <see langword="null"/> for a control
+    /// that has a name.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The number is good for the text that was sent, and no other: a client sends an action that has one only for the text it read the number from, and
+    /// forgets the panels that were selected when the text changes. After an edit of its own, it selects what <see cref="DesignerEditResult.Select"/> says.
+    /// </para>
+    /// <para>
+    /// The panel that is a container's own area, in which the controls directly in that container are laid out, is not counted: the container stands for it.
+    /// </para>
+    /// <para>
+    /// A <see cref="DesignerActionKind.Set"/> of the property <c>Name</c> gives the panel a name. The requests <c>rdcore/designer/events</c>,
+    /// <c>rdcore/designer/handler</c> and <c>rdcore/designer/rename</c> answer a problem for a panel without one. A language server sends such a panel only to
+    /// a client whose request says <see cref="DesignerServerCapability.Layout"/> or later (<see cref="DesignerShowParams.DesignerVersion"/>).
+    /// </para>
+    /// </remarks>
+    public int? Panel { get; init; }
 }
 
 /// <summary>
@@ -166,6 +194,16 @@ public record class DesignerShowParams
     /// it says.
     /// </summary>
     public bool IsDark { get; init; }
+
+    /// <summary>
+    /// The version of the designer the client was made for (<see cref="DesignerServerCapability.Version"/>); 0, which a client made for a version before
+    /// <see cref="DesignerServerCapability.Layout"/> sends by leaving it out.
+    /// </summary>
+    /// <remarks>
+    /// The language server answers a client of a version before <see cref="DesignerServerCapability.Layout"/> without the panels that have no name: the
+    /// <see cref="DesignerControl.Parent"/> of a control in one is the nearest control around it that has a name, or the form.
+    /// </remarks>
+    public int DesignerVersion { get; init; }
 }
 
 /// <summary>
@@ -179,7 +217,8 @@ public sealed record class DesignerShowResult
     public DesignerPicture? Picture { get; init; }
 
     /// <summary>
-    /// The form itself, then its controls in the order they are drawn: back to front, a container before what it holds.
+    /// The form itself, then its controls in the order they are drawn: back to front, a container before what it holds. The panels without a name are among
+    /// them (<see cref="DesignerControlName.Panel"/>).
     /// </summary>
     public IReadOnlyList<DesignerControl> Controls { get; init; } = [];
 
@@ -284,7 +323,13 @@ public sealed record class DesignerControl
     public string ClassName { get; init; } = string.Empty;
 
     /// <summary>
-    /// The control it is in; <see langword="null"/> for the form, and for a control that is directly on it.
+    /// For a panel without a name, what a list of the controls shows for it: its class and the first controls in it, as <c>(StackPanel: cmdOK, cmdCancel)</c>.
+    /// <see langword="null"/> for a control that has a name, and for the form.
+    /// </summary>
+    public string? Label { get; init; }
+
+    /// <summary>
+    /// The control it is in, which can be a panel without a name; <see langword="null"/> for the form, and for a control that is directly on it.
     /// </summary>
     public DesignerControlName? Parent { get; init; }
 
@@ -326,9 +371,35 @@ public sealed record class DesignerControl
     public bool IsContainer { get; init; }
 
     /// <summary>
-    /// Whether the user can move it.
+    /// Whether it is a panel, with or without a name: a click where it has no control is a click on what holds it.
+    /// </summary>
+    public bool IsPanel { get; init; }
+
+    /// <summary>
+    /// For a container that has rows and columns, its cells in the picture, one row after the other: a control in one is lined up from the cell's corner,
+    /// and not the container's. None for any other control.
+    /// </summary>
+    public IReadOnlyList<DesignerBounds> Cells { get; init; } = [];
+
+    /// <summary>
+    /// The cell it is in, from 0 in the <see cref="Cells"/> of the control or the form that directly holds it; <see langword="null"/> outside a cell.
+    /// </summary>
+    public int? Cell { get; init; }
+
+    /// <summary>
+    /// Whether the user can move it to any place, with a <see cref="DesignerActionKind.Place"/>.
     /// </summary>
     public bool CanMove { get; init; }
+
+    /// <summary>
+    /// Whether its container decides its place, as a StackPanel does, and as a control's own <c>Dock</c> does. <see cref="CanMove"/> is then
+    /// <see langword="false"/>.
+    /// </summary>
+    /// <remarks>
+    /// The user can still drag it to one of the slots <c>rdcore/designer/drop</c> answers. An arrow key is a <see cref="DesignerActionKind.Step"/>, and the
+    /// client does not offer to bring it to the front or send it to the back.
+    /// </remarks>
+    public bool IsPlaced { get; init; }
 
     /// <summary>
     /// Whether the user can change its size.
@@ -623,6 +694,11 @@ internal sealed class DesignerActionKindJsonConverter() : LenientEnumJsonConvert
 internal sealed class DesignerSideJsonConverter() : LenientEnumJsonConverter<DesignerSide>(DesignerSide.Unknown);
 
 /// <summary>
+/// Reads an arrangement this version does not have as <see cref="DesignerArrangement.Unknown"/>.
+/// </summary>
+internal sealed class DesignerArrangementJsonConverter() : LenientEnumJsonConverter<DesignerArrangement>(DesignerArrangement.Unknown);
+
+/// <summary>
 /// One property in a designer's list.
 /// </summary>
 public sealed record class DesignerProperty
@@ -790,8 +866,24 @@ public sealed record class DesignerChoice
 }
 
 /// <summary>
-/// The controls that can be added to a form, which the language server answers <c>rdcore/designer/toolbox</c> with
-/// (<see cref="RDCorePlatformProtocol.DesignerToolbox"/>), a request whose parameters are an empty object.
+/// Request <c>rdcore/designer/toolbox</c> (<see cref="RDCorePlatformProtocol.DesignerToolbox"/>): asks the language server for the controls that can be added
+/// to a form, answered a <see cref="DesignerToolboxResult"/>.
+/// </summary>
+public record class DesignerToolboxParams
+{
+    /// <summary>
+    /// The version of the designer the client was made for (<see cref="DesignerServerCapability.Version"/>); 0, which a client made for a version before
+    /// <see cref="DesignerServerCapability.Layout"/> sends by leaving it out.
+    /// </summary>
+    /// <remarks>
+    /// The language server leaves the panels out of its answer to a client of a version before <see cref="DesignerServerCapability.Layout"/>: a panel is
+    /// added without a name, and that client could neither show it nor delete it.
+    /// </remarks>
+    public int DesignerVersion { get; init; }
+}
+
+/// <summary>
+/// The controls that can be added to a form, which the language server answers a <see cref="DesignerToolboxParams"/> with.
 /// </summary>
 public sealed record class DesignerToolboxResult
 {
@@ -904,6 +996,127 @@ public enum DesignerActionKind
     /// </remarks>
     [JsonStringEnumMemberName("upgrade")]
     Upgrade = 5,
+
+    /// <summary>
+    /// Moves controls to a slot of a container (<see cref="DesignerAction.Slot"/>), which <c>rdcore/designer/drop</c> answered for the same text and the same
+    /// controls.
+    /// </summary>
+    /// <remarks>
+    /// A client sends it, and each of the later kinds, to a language server of version <see cref="DesignerServerCapability.Layout"/> or later.
+    /// </remarks>
+    [JsonStringEnumMemberName("move")]
+    Move = 6,
+
+    /// <summary>
+    /// Moves controls that their container places (<see cref="DesignerControl.IsPlaced"/>) to the next place in a direction
+    /// (<see cref="DesignerAction.Direction"/>), as an arrow key does.
+    /// </summary>
+    [JsonStringEnumMemberName("step")]
+    Step = 7,
+
+    /// <summary>
+    /// Aligns controls, gives them the same size, or spaces them evenly (<see cref="DesignerAction.Arrangement"/>). The last of
+    /// <see cref="DesignerAction.Controls"/> is the one the others follow.
+    /// </summary>
+    /// <remarks>
+    /// Only the controls that are directly in the same container as the last one are aligned or spaced; the size of every control is changed. A control
+    /// that cannot follow stays as it is, and the action is refused when none can. <see cref="DesignerEditResult.Select"/> has the controls in the order they
+    /// were sent.
+    /// </remarks>
+    [JsonStringEnumMemberName("arrange")]
+    Arrange = 8,
+
+    /// <summary>
+    /// Adds the controls of a text (<see cref="DesignerAction.Elements"/>), such as one <c>rdcore/designer/copy</c> answered, whichever form it is of.
+    /// </summary>
+    /// <remarks>
+    /// A control whose name the form already has gets a new name. <see cref="DesignerEditResult.Select"/> has the controls that were added. A text that is
+    /// not of controls the container can hold is refused, and nothing is added.
+    /// </remarks>
+    [JsonStringEnumMemberName("paste")]
+    Paste = 9,
+}
+
+/// <summary>
+/// How a <see cref="DesignerActionKind.Arrange"/> places or sizes controls: each value but the last two follows one control, the last one of the action.
+/// </summary>
+/// <remarks>
+/// Written by name on the wire (<c>"lefts"</c>), unlike most enumerations of the protocol. A name that is not one of these is read as <see cref="Unknown"/>.
+/// </remarks>
+[JsonConverter(typeof(DesignerArrangementJsonConverter))]
+public enum DesignerArrangement
+{
+    /// <summary>
+    /// None, or one this version does not have. A language server refuses it (<see cref="DesignerEditResult.Problem"/>).
+    /// </summary>
+    [JsonStringEnumMemberName("unknown")]
+    Unknown = 0,
+
+    /// <summary>
+    /// Aligns the left edges.
+    /// </summary>
+    [JsonStringEnumMemberName("lefts")]
+    Lefts = 1,
+
+    /// <summary>
+    /// Aligns the centers, one above the other.
+    /// </summary>
+    [JsonStringEnumMemberName("centers")]
+    Centers = 2,
+
+    /// <summary>
+    /// Aligns the right edges.
+    /// </summary>
+    [JsonStringEnumMemberName("rights")]
+    Rights = 3,
+
+    /// <summary>
+    /// Aligns the top edges.
+    /// </summary>
+    [JsonStringEnumMemberName("tops")]
+    Tops = 4,
+
+    /// <summary>
+    /// Aligns the middles, side by side.
+    /// </summary>
+    [JsonStringEnumMemberName("middles")]
+    Middles = 5,
+
+    /// <summary>
+    /// Aligns the bottom edges.
+    /// </summary>
+    [JsonStringEnumMemberName("bottoms")]
+    Bottoms = 6,
+
+    /// <summary>
+    /// Gives the controls the same width.
+    /// </summary>
+    [JsonStringEnumMemberName("widths")]
+    Widths = 7,
+
+    /// <summary>
+    /// Gives the controls the same height.
+    /// </summary>
+    [JsonStringEnumMemberName("heights")]
+    Heights = 8,
+
+    /// <summary>
+    /// Gives the controls the same width and the same height.
+    /// </summary>
+    [JsonStringEnumMemberName("sizes")]
+    Sizes = 9,
+
+    /// <summary>
+    /// Makes the gaps between the controls equal from left to right. The two at the ends stay, so it takes three controls.
+    /// </summary>
+    [JsonStringEnumMemberName("spaceAcross")]
+    SpaceAcross = 10,
+
+    /// <summary>
+    /// Makes the gaps between the controls equal from top to bottom. The two at the ends stay, so it takes three controls.
+    /// </summary>
+    [JsonStringEnumMemberName("spaceDown")]
+    SpaceDown = 11,
 }
 
 /// <summary>
@@ -927,22 +1140,34 @@ public sealed record class DesignerAction
     public string? ClassName { get; init; }
 
     /// <summary>
-    /// For <see cref="DesignerActionKind.Add"/>, the control to add it in; <see langword="null"/> for the form.
+    /// For <see cref="DesignerActionKind.Add"/> and <see cref="DesignerActionKind.Paste"/>, the control to add in; for <see cref="DesignerActionKind.Move"/>,
+    /// the control to move to; <see langword="null"/> for the form.
     /// </summary>
     public DesignerControlName? Container { get; init; }
 
     /// <summary>
-    /// For <see cref="DesignerActionKind.Add"/>, the page of the container, from 0; <see langword="null"/> for a container without pages.
+    /// The page of <see cref="Container"/>, from 0; <see langword="null"/> for a container without pages.
     /// </summary>
     public int? Page { get; init; }
 
     /// <summary>
-    /// For <see cref="DesignerActionKind.Add"/>, the left edge of the control in the picture.
+    /// For <see cref="DesignerActionKind.Move"/>, the slot of the container the controls go to (<see cref="DesignerDropSlot.Slot"/>). For
+    /// <see cref="DesignerActionKind.Add"/>, the slot the control goes to; <see langword="null"/> to add it after the others.
+    /// </summary>
+    /// <remarks>
+    /// A slot is good for the text <c>rdcore/designer/drop</c> was sent, and no other: the client sends the action for that text, or not at all.
+    /// </remarks>
+    public int? Slot { get; init; }
+
+    /// <summary>
+    /// For <see cref="DesignerActionKind.Add"/>, the left edge of the control in the picture. For <see cref="DesignerActionKind.Move"/> to a free slot
+    /// (<see cref="DesignerDropSlot.IsFree"/>), the left edge of the box around all the controls, which keep their distances.
     /// </summary>
     public double Left { get; init; }
 
     /// <summary>
-    /// For <see cref="DesignerActionKind.Add"/>, the top edge of the control in the picture.
+    /// For <see cref="DesignerActionKind.Add"/>, the top edge of the control in the picture. For <see cref="DesignerActionKind.Move"/> to a free slot, the top
+    /// edge of the box around all the controls.
     /// </summary>
     public double Top { get; init; }
 
@@ -958,7 +1183,9 @@ public sealed record class DesignerAction
 
     /// <summary>
     /// For <see cref="DesignerActionKind.Delete"/>, the controls to delete; for <see cref="DesignerActionKind.Set"/>, the controls whose property is set, none
-    /// for the form itself; for <see cref="DesignerActionKind.Order"/>, the controls to bring to the front or send to the back.
+    /// for the form itself; for <see cref="DesignerActionKind.Order"/>, the controls to bring to the front or send to the back; for
+    /// <see cref="DesignerActionKind.Move"/> and <see cref="DesignerActionKind.Step"/>, the controls to move; for <see cref="DesignerActionKind.Arrange"/>,
+    /// the controls to arrange, the one the others follow last.
     /// </summary>
     public IReadOnlyList<DesignerControlName> Controls { get; init; } = [];
 
@@ -987,6 +1214,21 @@ public sealed record class DesignerAction
     /// of it. <see langword="null"/>, with <see cref="Value"/> <see langword="null"/> too, to go back to the inherited font or the default.
     /// </summary>
     public DesignerFont? Font { get; init; }
+
+    /// <summary>
+    /// For <see cref="DesignerActionKind.Step"/>, the side the controls move towards.
+    /// </summary>
+    public DesignerSide Direction { get; init; }
+
+    /// <summary>
+    /// For <see cref="DesignerActionKind.Arrange"/>, how the controls are arranged.
+    /// </summary>
+    public DesignerArrangement Arrangement { get; init; }
+
+    /// <summary>
+    /// For <see cref="DesignerActionKind.Paste"/>, the text the controls are in, as the clipboard has it (<see cref="DesignerCopyResult.Elements"/>).
+    /// </summary>
+    public string? Elements { get; init; }
 }
 
 /// <summary>
@@ -995,7 +1237,8 @@ public sealed record class DesignerAction
 public sealed record class DesignerMove
 {
     /// <summary>
-    /// The control; <see langword="null"/> for the form itself, whose width and height count only.
+    /// The control; <see langword="null"/> for the form itself, whose width and height count only, and in a <see cref="DesignerDropSlot.Place"/> for the control
+    /// that is added, which has no name yet.
     /// </summary>
     public DesignerControlName? Control { get; init; }
 
@@ -1010,6 +1253,145 @@ public sealed record class DesignerMove
 
     /// <inheritdoc cref="DesignerBounds.Height"/>
     public double Height { get; init; }
+}
+
+/// <summary>
+/// Request <c>rdcore/designer/drop</c> (<see cref="RDCorePlatformProtocol.DesignerDrop"/>): asks the language server where controls can go in a container,
+/// answered a <see cref="DesignerDropResult"/>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A client asks when the user drags controls, or a class of the toolbox, into a container, and keeps the answer until the text changes, which cancels
+/// the drag. It shows the place under the mouse, and sends the slot with a <see cref="DesignerActionKind.Move"/> or a
+/// <see cref="DesignerActionKind.Add"/> when the user lets go.
+/// </para>
+/// <para>
+/// The scale and the theme are those of <see cref="DesignerDropResult.Backdrop"/>. The request does not replace a <c>rdcore/designer/show</c> for the same
+/// document.
+/// </para>
+/// </remarks>
+public record class DesignerDropParams : DesignerShowParams
+{
+    /// <summary>
+    /// The container; <see langword="null"/> for the form.
+    /// </summary>
+    public DesignerControlName? Container { get; init; }
+
+    /// <summary>
+    /// The page of the container, from 0; <see langword="null"/> for a container without pages.
+    /// </summary>
+    public int? Page { get; init; }
+
+    /// <summary>
+    /// The controls that are dragged; none when one is added (<see cref="ClassName"/>).
+    /// </summary>
+    public IReadOnlyList<DesignerControlName> Controls { get; init; } = [];
+
+    /// <summary>
+    /// The class of the control that is added (<see cref="DesignerClass.ClassName"/>); <see langword="null"/> when <see cref="Controls"/> are dragged.
+    /// </summary>
+    public string? ClassName { get; init; }
+}
+
+/// <summary>
+/// Where controls can go in a container.
+/// </summary>
+public sealed record class DesignerDropResult
+{
+    /// <summary>
+    /// The slots. The first one whose <see cref="DesignerDropSlot.Zone"/> has the mouse in it is the one the user means.
+    /// </summary>
+    public IReadOnlyList<DesignerDropSlot> Slots { get; init; } = [];
+
+    /// <summary>
+    /// The picture of the container without the controls in it, over which a client slides them to their new places; <see langword="null"/> when there is none,
+    /// and the client outlines the new places.
+    /// </summary>
+    public DesignerPicture? Backdrop { get; init; }
+
+    /// <summary>
+    /// Why the controls cannot go in the container, in the language of the user interface; <see langword="null"/> when they can.
+    /// </summary>
+    public string? Problem { get; init; }
+}
+
+/// <summary>
+/// A place in a container where controls can go: between two controls of a panel, in a cell, at an edge, or anywhere in an area.
+/// </summary>
+public sealed record class DesignerDropSlot
+{
+    /// <summary>
+    /// The number of the slot, which an action sends (<see cref="DesignerAction.Slot"/>). Two entries of <see cref="DesignerDropResult.Slots"/> have the same
+    /// one where two zones mean one place, as the end of a line of a WrapPanel and the start of the next.
+    /// </summary>
+    /// <remarks>
+    /// It is good for the text, and the controls or the class, that were sent.
+    /// </remarks>
+    public int Slot { get; init; }
+
+    /// <summary>
+    /// The part of the picture where the mouse means this slot.
+    /// </summary>
+    public DesignerBounds Zone { get; init; } = new();
+
+    /// <summary>
+    /// Whether the controls go where the user lets them go in the zone, as on a form or in a cell, and not to a place the container decides.
+    /// </summary>
+    public bool IsFree { get; init; }
+
+    /// <summary>
+    /// For a free slot, where a control at <c>Left</c> 0 and <c>Top</c> 0 in it is in the picture; <see langword="null"/> for any other.
+    /// </summary>
+    public DesignerPoint? Origin { get; init; }
+
+    /// <summary>
+    /// Where the controls land in the picture, in the order of the request, or where the control that is added does. None for a free slot.
+    /// </summary>
+    public IReadOnlyList<DesignerMove> Place { get; init; } = [];
+
+    /// <summary>
+    /// Where the other controls of the container go to make room. None for a free slot, where none moves, and in a container of too many controls, for which a
+    /// client shows <see cref="Place"/> only.
+    /// </summary>
+    public IReadOnlyList<DesignerMove> Moves { get; init; } = [];
+}
+
+/// <summary>
+/// Request <c>rdcore/designer/copy</c> (<see cref="RDCorePlatformProtocol.DesignerCopy"/>): asks the language server for the text that copies controls,
+/// answered a <see cref="DesignerCopyResult"/>.
+/// </summary>
+/// <remarks>
+/// The client puts the text on the clipboard. A cut is a copy, then a <see cref="DesignerActionKind.Delete"/>.
+/// </remarks>
+public record class DesignerCopyParams
+{
+    /// <inheritdoc cref="DesignerShowParams.Uri"/>
+    public Uri? Uri { get; init; }
+
+    /// <inheritdoc cref="DesignerShowParams.Text"/>
+    public string Text { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The controls. One that is in another of them is copied once, with it.
+    /// </summary>
+    public IReadOnlyList<DesignerControlName> Controls { get; init; } = [];
+}
+
+/// <summary>
+/// The text that copies controls.
+/// </summary>
+public sealed record class DesignerCopyResult
+{
+    /// <summary>
+    /// The elements of the controls, with all that is in them, in the order the document writes them. Each says the namespace of the document, which is the
+    /// format a <see cref="DesignerActionKind.Paste"/> reads it in. Empty when there is a <see cref="Problem"/>.
+    /// </summary>
+    public string Elements { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Why the controls cannot be copied, in the language of the user interface; <see langword="null"/> when they can.
+    /// </summary>
+    public string? Problem { get; init; }
 }
 
 /// <summary>

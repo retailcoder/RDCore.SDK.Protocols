@@ -28,11 +28,15 @@ public sealed class RDCorePlatformClientDesignerTests
         await client.DesignerRenameAsync(new DesignerRenameParams { Uri = Form, Text = "f" }, CancellationToken.None);
         await client.DesignerNewFormAsync(new DesignerNewFormParams { Folder = Form }, CancellationToken.None);
         await client.DesignerFilesAsync(new DesignerFilesParams { Created = [Form] }, CancellationToken.None);
+        await client.DesignerToolboxAsync(new DesignerToolboxParams { DesignerVersion = 5 }, CancellationToken.None);
+        await client.DesignerDropAsync(new DesignerDropParams { Uri = Form, Text = "g" }, CancellationToken.None);
+        await client.DesignerCopyAsync(new DesignerCopyParams { Uri = Form, Text = "h" }, CancellationToken.None);
 
         Assert.AreEqual(
             "rdcore/designer/show a, rdcore/designer/properties b, rdcore/designer/toolbox {}, rdcore/designer/edit c, rdcore/designer/handler d, "
             + "rdcore/designer/events e, rdcore/designer/rename f, rdcore/designer/newForm {\"folder\":\"file:///c:/w/Form1.xaml\",\"name\":null}, "
-            + "rdcore/designer/files {\"created\":[\"file:///c:/w/Form1.xaml\"],\"deleted\":[]}",
+            + "rdcore/designer/files {\"created\":[\"file:///c:/w/Form1.xaml\"],\"deleted\":[]}, "
+            + "rdcore/designer/toolbox {\"designerVersion\":5}, rdcore/designer/drop g, rdcore/designer/copy h",
             string.Join(", ", channel.Sent));
     }
 

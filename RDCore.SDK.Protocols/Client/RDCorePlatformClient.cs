@@ -211,6 +211,16 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
         => Send<JsonObject, DesignerToolboxResult>(RDCorePlatformProtocol.DesignerToolbox, new JsonObject(), token);
 
     /// <summary>
+    /// Asks for the controls that can be added to a form (<see cref="RDCorePlatformProtocol.DesignerToolbox"/>), the panels among them for a client of a
+    /// version that shows them.
+    /// </summary>
+    /// <param name="request">The version of the designer the client was made for.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The toolbox: each class of control.</returns>
+    public Task<DesignerToolboxResult> DesignerToolboxAsync(DesignerToolboxParams request, CancellationToken token)
+        => Send<DesignerToolboxParams, DesignerToolboxResult>(RDCorePlatformProtocol.DesignerToolbox, request, token);
+
+    /// <summary>
     /// Asks for the edits of a form's document that make a change of the form, which the client applies (<see cref="RDCorePlatformProtocol.DesignerEdit"/>).
     /// </summary>
     /// <param name="request">The form's document and its text, and the change.</param>
@@ -270,6 +280,32 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
     /// <returns>Why the project could not be updated, if it could not.</returns>
     public Task<DesignerFilesResult> DesignerFilesAsync(DesignerFilesParams request, CancellationToken token)
         => Send<DesignerFilesParams, DesignerFilesResult>(RDCorePlatformProtocol.DesignerFiles, request, token);
+
+    /// <summary>
+    /// Asks where controls can go in a container of a form (<see cref="RDCorePlatformProtocol.DesignerDrop"/>).
+    /// </summary>
+    /// <remarks>
+    /// A server answers it from version <see cref="DesignerServerCapability.Layout"/> of the designer; one that does not answer it ends it with JSON-RPC's
+    /// <c>MethodNotFound</c> (-32601).
+    /// </remarks>
+    /// <param name="request">The form's document, the container, and the controls or the class.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The slots of the container, or why the controls cannot go in it.</returns>
+    public Task<DesignerDropResult> DesignerDropAsync(DesignerDropParams request, CancellationToken token)
+        => Send<DesignerDropParams, DesignerDropResult>(RDCorePlatformProtocol.DesignerDrop, request, token);
+
+    /// <summary>
+    /// Asks for the text that copies controls of a form, for the clipboard (<see cref="RDCorePlatformProtocol.DesignerCopy"/>).
+    /// </summary>
+    /// <remarks>
+    /// A server answers it from version <see cref="DesignerServerCapability.Layout"/> of the designer; one that does not answer it ends it with JSON-RPC's
+    /// <c>MethodNotFound</c> (-32601).
+    /// </remarks>
+    /// <param name="request">The form's document, and the controls.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The text, or why the controls cannot be copied.</returns>
+    public Task<DesignerCopyResult> DesignerCopyAsync(DesignerCopyParams request, CancellationToken token)
+        => Send<DesignerCopyParams, DesignerCopyResult>(RDCorePlatformProtocol.DesignerCopy, request, token);
 
     /// <summary>
     /// Lists the tools the language server serves an assistant (<see cref="RDCorePlatformProtocol.ToolsList"/>), in the language of the client's user
