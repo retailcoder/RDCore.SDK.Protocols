@@ -860,6 +860,10 @@ public sealed record class DesignerItem
     /// <para>
     /// For a <see cref="DesignerEditor.Picture"/>, an empty value is a picture that the document itself holds.
     /// </para>
+    /// <para>
+    /// A <c>Name</c> column that is read-only holds names that code can use. The user types one for an item they add, and an action has it; an item that was
+    /// answered gets a new name by a <see cref="DesignerRenameParams"/> request, as a control does.
+    /// </para>
     /// </remarks>
     public IReadOnlyDictionary<string, string?> Values { get; init; } = new Dictionary<string, string?>();
 }
