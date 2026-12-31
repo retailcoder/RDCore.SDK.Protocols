@@ -70,7 +70,7 @@ public static class ProjectModuleKinds
     /// document.
     /// </summary>
     /// <remarks>
-    /// Only the extension is checked. A <c>.xaml</c> file that is no form's document, such as <c>App.xaml</c>, gives <see langword="true"/>.
+    /// Only the extension is checked. A <c>.xaml</c> file that is not a form's document, such as <c>App.xaml</c>, gives <see langword="true"/>.
     /// </remarks>
     /// <param name="path">The path or relative URI of a file, or <see langword="null"/> for none.</param>
     /// <returns><see langword="false"/> for <see langword="null"/> and for a file with no extension.</returns>
@@ -83,7 +83,7 @@ public static class ProjectModuleKinds
     /// <see cref="RDFormsDocumentOf"/>.
     /// </summary>
     /// <remarks>
-    /// Neither file is looked for, and the document's extension is not checked (<see cref="IsRDFormsDocument"/>). A <c>.xaml</c> file that is no form's
+    /// Neither file is looked for, and the document's extension is not checked (<see cref="IsRDFormsDocument"/>). A <c>.xaml</c> file that is not a form's
     /// document, such as <c>App.xaml</c>, has a module path too.
     /// </remarks>
     /// <param name="documentPath">The path or relative URI of the form's <c>.xaml</c> document.</param>
