@@ -26,8 +26,7 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// <remarks>
     /// Before the format had a version of its own, a project file was stamped with the version of the platform that wrote it: <c>1.0.0</c> by the first builds,
     /// <c>0.1.x</c> by the next. They read as the format 1.0 and an older one (<see cref="SchemaOf"/>), and are both the format 1.0. The format 1.1 adds the
-    /// project's <c>build</c> section (<see cref="RDCoreProject.Build"/>), and the format 1.2 the project's <c>KeepSystemTheme</c>
-    /// (<see cref="RDCoreProject.KeepSystemTheme"/>), its <c>Make</c> section (<see cref="RDCoreProject.Make"/>), and the <c>build</c> section's
+    /// project's <c>build</c> section (<see cref="RDCoreProject.Build"/>), and the format 1.2 the project's <c>Make</c> section (<see cref="RDCoreProject.Make"/>), and the <c>build</c> section's
     /// <c>ConsoleApplication</c> output type (<see cref="ProjectOutputType.ConsoleApplication"/>). The format 1.3 adds the references to other projects
     /// of the workspace (<see cref="RDCoreReference.IsProject"/>). The format 1.4 reads a reference written as its name alone, for a project file
     /// written by hand; the platform writes every reference as an object, so a
@@ -414,12 +413,6 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     public ProjectFile WithPrecompilerConstant(string name, string value) => this with { ProjectInfo = ProjectInfo.WithPrecompilerConstant(name, value), IsDirty = true };
 
     /// <summary>
-    /// The project file with the project's <see cref="RDCoreProject.KeepSystemTheme"/> set to <paramref name="keepSystemTheme"/>; it is dirty.
-    /// </summary>
-    /// <param name="keepSystemTheme">Whether the program's user interface follows the system theme.</param>
-    public ProjectFile WithKeepSystemTheme(bool keepSystemTheme) => this with { ProjectInfo = ProjectInfo with { KeepSystemTheme = keepSystemTheme }, IsDirty = true };
-
-    /// <summary>
     /// The project file with the project's <see cref="RDCoreProject.Make"/> section set to <paramref name="make"/>; it is dirty.
     /// </summary>
     /// <param name="make">The program's title, version and version strings; <see langword="null"/> for no section.</param>
@@ -534,20 +527,6 @@ public record class RDCoreProject
     [JsonConverter(typeof(ProjectBuildJsonConverter))]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProjectBuild? Build { get; init; }
-
-    /// <summary>
-    /// Whether the program's user interface follows the system theme, light or dark, instead of the classic light system colors: the initial value of the
-    /// program's <c>App.KeepSystemTheme</c>, which its code can change as it runs (<strong>RD-VBAL §2.2.3</strong>).
-    /// </summary>
-    /// <remarks>
-    /// It is <see langword="false"/> for a project file that does not have it, and for one whose value is anything but the JSON <c>true</c>, such as
-    /// <c>"true"</c> or <c>1</c>: a project file is never refused for it. It is written only when it is <see langword="true"/>, so a project that keeps the
-    /// light colors is written as it was before the format 1.2. A
-    /// platform of the format 1.1 reads it as a member it does not know, and writes it back as it was read (<see cref="ProjectFile.SchemaVersion"/>).
-    /// </remarks>
-    [JsonConverter(typeof(ProjectFlagJsonConverter))]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool KeepSystemTheme { get; init; }
 
     /// <summary>
     /// The project's <c>Make</c> section: the program's title, its version and its version strings, as Visual Basic 6.0's Make tab has them
