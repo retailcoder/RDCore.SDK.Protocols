@@ -34,9 +34,9 @@ public sealed record class DesignerServerCapability
 
     /// <summary>
     /// The version of a language server whose designer edits what the form format 2026.1 has: the sides a control holds on to
-    /// (<see cref="DesignerEditor.Sides"/>), pictures by path (<see cref="DesignerEditor.Picture"/>), inherited values
-    /// (<see cref="DesignerProperty.IsInherited"/>), the order of the controls (<see cref="DesignerActionKind.Order"/>), and the upgrade of a form in an
-    /// earlier format (<see cref="DesignerShowResult.Upgrade"/>, <see cref="DesignerActionKind.Upgrade"/>). It shows a form in light or dark
+    /// (<see cref="DesignerEditor.Sides"/>), pictures by path (<see cref="DesignerEditor.Picture"/>), the items of a list (<see cref="DesignerEditor.Items"/>),
+    /// inherited values (<see cref="DesignerProperty.IsInherited"/>), the order of the controls (<see cref="DesignerActionKind.Order"/>), and the upgrade of a
+    /// form in an earlier format (<see cref="DesignerShowResult.Upgrade"/>, <see cref="DesignerActionKind.Upgrade"/>). It shows a form in light or dark
     /// (<see cref="DesignerShowParams.IsDark"/>), and says the colors to choose from (<see cref="DesignerChoice.Color"/>), the tabs of the pages
     /// (<see cref="DesignerControl.Tabs"/>), the sides a docked control is sized by (<see cref="DesignerControl.Handles"/>) and that a form is in no project
     /// (<see cref="DesignerShowResult.IsOutsideProject"/>).
@@ -612,6 +612,16 @@ public enum DesignerEditor
     /// </remarks>
     [JsonStringEnumMemberName("picture")]
     Picture = 8,
+
+    /// <summary>
+    /// A collection, such as the items of a list, which the user changes in a dialog with a row for each item (<see cref="DesignerProperty.Items"/>).
+    /// </summary>
+    /// <remarks>
+    /// The value is empty, and <see cref="DesignerProperty.Display"/> says how many items there are. When the controls that are selected have different
+    /// items, the value is <see langword="null"/> and the property cannot be changed.
+    /// </remarks>
+    [JsonStringEnumMemberName("items")]
+    Items = 9,
 }
 
 /// <summary>
@@ -773,6 +783,79 @@ public sealed record class DesignerProperty
     /// for any other editor, and for a form that is in no project: the client then offers no file to choose.
     /// </summary>
     public DesignerPictureFiles? PictureFiles { get; init; }
+
+    /// <summary>
+    /// For a <see cref="DesignerEditor.Items"/>, the items; <see langword="null"/> when the controls that are selected differ, and for any other editor.
+    /// </summary>
+    public DesignerItems? Items { get; init; }
+}
+
+/// <summary>
+/// The items of a property that is a collection (<see cref="DesignerProperty.Items"/>), as the table that a dialog shows: a row for each item, and a column
+/// for each value an item can have.
+/// </summary>
+public sealed record class DesignerItems
+{
+    /// <summary>
+    /// The columns, in the order a dialog shows them. Each is what a property list has for one property: the name, the description, the editor and what the
+    /// editor needs. Its <see cref="DesignerProperty.Value"/> is the one an item has where it is given none.
+    /// </summary>
+    /// <remarks>
+    /// A client that has no field for the editor of one of the columns that can be changed shows the value of the property only, and no dialog.
+    /// </remarks>
+    public IReadOnlyList<DesignerProperty> Columns { get; init; } = [];
+
+    /// <summary>
+    /// The items, in their order.
+    /// </summary>
+    public IReadOnlyList<DesignerItem> Rows { get; init; } = [];
+
+    /// <summary>
+    /// The highest <see cref="DesignerItem.Level"/> an item can have: 0 where no item is under another. A client that has no way to change the level of an
+    /// item shows the value of the property only when it is more.
+    /// </summary>
+    public int MaxLevel { get; init; }
+
+    /// <summary>
+    /// What the dialog says above the items, in the language of the user interface, as that the list is sorted when the form runs;
+    /// <see langword="null"/> for nothing.
+    /// </summary>
+    public string? Note { get; init; }
+}
+
+/// <summary>
+/// An item of a collection, as a property has it (<see cref="DesignerItems.Rows"/>) and as an action sets it (<see cref="DesignerAction.Items"/>).
+/// </summary>
+public sealed record class DesignerItem
+{
+    /// <summary>
+    /// The number of the item in the collection the document has, from 0; <see langword="null"/> for one that the user adds.
+    /// </summary>
+    /// <remarks>
+    /// The client sends it back with the item, wherever the item goes, and the language server keeps what the document says of the item and no column shows.
+    /// The number is good for the items that were answered: a client whose text changed since then asks for the property again, and sends the action only when
+    /// the items are the same.
+    /// </remarks>
+    public int? From { get; init; }
+
+    /// <summary>
+    /// How deep the item is: 0 for one that is under no other, and one more than the item it is under, which is the nearest one before it of a lower level.
+    /// </summary>
+    public int Level { get; init; }
+
+    /// <summary>
+    /// The values of the item by the name of their column, each as <see cref="DesignerProperty.Value"/> has it; <see langword="null"/> for a value that the
+    /// item is not given, which is not the same as an empty one.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// An answer has every column. In an action, a column that is left out, or that has the value that was answered, stays as the document has it.
+    /// </para>
+    /// <para>
+    /// For a <see cref="DesignerEditor.Picture"/>, an empty value is a picture that the document itself holds.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyDictionary<string, string?> Values { get; init; } = new Dictionary<string, string?>();
 }
 
 /// <summary>
@@ -1206,7 +1289,7 @@ public sealed record class DesignerAction
 
     /// <summary>
     /// For <see cref="DesignerActionKind.Set"/>, the value, as the document writes it; <see langword="null"/> to go back to the inherited value or the class's
-    /// default, and for a property that is a font, which is set by <see cref="Font"/>.
+    /// default, and for a property that is a font or a collection, which is set by <see cref="Font"/> or <see cref="Items"/>.
     /// </summary>
     /// <remarks>
     /// A value that starts with a brace is sent as it is: the language server writes the <c>{}</c> the document needs before it.
@@ -1218,6 +1301,16 @@ public sealed record class DesignerAction
     /// of it. <see langword="null"/>, with <see cref="Value"/> <see langword="null"/> too, to go back to the inherited font or the default.
     /// </summary>
     public DesignerFont? Font { get; init; }
+
+    /// <summary>
+    /// For <see cref="DesignerActionKind.Set"/> of a property that is a collection, all of its items in their new order, none to remove them all: an item of
+    /// the document that is not among them is removed. <see langword="null"/>, with <see cref="Value"/> <see langword="null"/> too, to go back to the default.
+    /// </summary>
+    /// <remarks>
+    /// The items are set as one change, or refused as one (<see cref="DesignerEditResult.Problem"/>), as when two have the same name: a client keeps its dialog
+    /// open until the answer. The language server names an item that needs a name and is given none.
+    /// </remarks>
+    public IReadOnlyList<DesignerItem>? Items { get; init; }
 
     /// <summary>
     /// For <see cref="DesignerActionKind.Step"/>, the side the controls move towards.

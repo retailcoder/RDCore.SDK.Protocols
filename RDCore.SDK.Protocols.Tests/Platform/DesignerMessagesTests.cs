@@ -215,6 +215,7 @@ public sealed class DesignerMessagesTests
     [DataRow(DesignerEditor.Font, "font")]
     [DataRow(DesignerEditor.Sides, "sides")]
     [DataRow(DesignerEditor.Picture, "picture")]
+    [DataRow(DesignerEditor.Items, "items")]
     public void AProperty_NamesItsEditor(DesignerEditor editor, string name) => AssertJson(
         new DesignerPropertiesResult
         {
@@ -230,7 +231,7 @@ public sealed class DesignerMessagesTests
         },
         $$$"""
         {"properties":[{"name":"Align","category":"Layout","description":"Where.","value":"1","display":"Top","isDefault":true,"isInherited":true,
-         "editor":"{{{name}}}","choices":[{"value":"1","label":"1 - Top","color":null}],"isReadOnly":true,"font":null,"pictureFiles":null}],"problem":null}
+         "editor":"{{{name}}}","choices":[{"value":"1","label":"1 - Top","color":null}],"isReadOnly":true,"font":null,"pictureFiles":null,"items":null}],"problem":null}
         """);
 
     [TestMethod]
@@ -289,8 +290,54 @@ public sealed class DesignerMessagesTests
         """
         {"name":"Icon","category":"","description":"","value":"assets/app.ico","display":null,"isDefault":false,"isInherited":false,"editor":"picture",
          "choices":[],"isReadOnly":false,"font":null,
-         "pictureFiles":{"projectFolder":"file:///c:/w/","copyFolder":"file:///c:/w/assets/","extensions":["ico","cur"]}}
+         "pictureFiles":{"projectFolder":"file:///c:/w/","copyFolder":"file:///c:/w/assets/","extensions":["ico","cur"]},"items":null}
         """);
+
+    // the names of the columns are the document's, and no naming policy of JSON changes them.
+    [TestMethod]
+    public void AnItemsProperty_HasItsColumnsAndARowForEachItem() => AssertJson(
+        new DesignerProperty
+        {
+            Name = "Items", Value = "", Display = "2 items", Editor = DesignerEditor.Items,
+            Items = new DesignerItems
+            {
+                Columns = [new DesignerProperty { Name = "Text", Value = "", Editor = DesignerEditor.Text }],
+                Rows =
+                [
+                    new DesignerItem { From = 0, Values = new Dictionary<string, string?> { ["Text"] = "{Ch\u00eane}\n\"1\"", ["Value"] = "" } },
+                    new DesignerItem { From = 1, Level = 1, Values = new Dictionary<string, string?> { ["Text"] = "", ["Value"] = null } },
+                ],
+                MaxLevel = 1,
+                Note = "sorted",
+            },
+        },
+        """
+        {"name":"Items","category":"","description":"","value":"","display":"2 items","isDefault":false,"isInherited":false,"editor":"items","choices":[],
+         "isReadOnly":false,"font":null,"pictureFiles":null,
+         "items":{
+           "columns":[{"name":"Text","category":"","description":"","value":"","display":null,"isDefault":false,"isInherited":false,"editor":"text",
+             "choices":[],"isReadOnly":false,"font":null,"pictureFiles":null,"items":null}],
+           "rows":[{"from":0,"level":0,"values":{"Text":"{Ch\u00eane}\n\"1\"","Value":""}},{"from":1,"level":1,"values":{"Text":"","Value":null}}],
+           "maxLevel":1,"note":"sorted"}}
+        """);
+
+    // a value that is not given, an empty one, and a column that is left out are three things.
+    [TestMethod]
+    public void AnActionThatSetsItems_TellsAnAddedItemAndAValueThatIsNotGiven()
+    {
+        var items = JsonSerializer.Deserialize<DesignerAction>(
+            """{"kind":"set","controls":[],"property":"Items","items":[{"from":3,"values":{"Text":"","Value":null}},{"values":{"Text":"Oak"}}]}""",
+            RDCorePlatformJson.Options)!.Items!;
+
+        Assert.AreEqual("3 [Text=, Value=null] | new [Text=Oak]", string.Join(" | ", items.Select(item =>
+            $"{item.From?.ToString() ?? "new"} [{string.Join(", ", item.Values.Select(value => $"{value.Key}={value.Value ?? "null"}"))}]")));
+    }
+
+    [TestMethod]
+    [DataRow("""{"kind":"set","property":"Items"}""", null, DisplayName = "back to the default")]
+    [DataRow("""{"kind":"set","property":"Items","items":[]}""", 0, DisplayName = "every item removed")]
+    public void AnActionWithoutItems_IsNotOneThatRemovesThemAll(string json, int? count)
+        => Assert.AreEqual(count, JsonSerializer.Deserialize<DesignerAction>(json, RDCorePlatformJson.Options)!.Items?.Count);
 
     private const string BoldArial =
         """{"name":"Arial","size":8.25,"weight":700,"isBold":true,"isItalic":true,"isUnderline":true,"isStrikethrough":true}""";
@@ -305,7 +352,7 @@ public sealed class DesignerMessagesTests
         new DesignerProperty { Name = "Font", Editor = DesignerEditor.Font, Font = Font },
         $$"""
         {"name":"Font","category":"","description":"","value":null,"display":null,"isDefault":false,"isInherited":false,"editor":"font","choices":[],
-         "isReadOnly":false,"font":{{BoldArial}},"pictureFiles":null}
+         "isReadOnly":false,"font":{{BoldArial}},"pictureFiles":null,"items":null}
         """);
 
     [TestMethod]
@@ -494,12 +541,12 @@ public sealed class DesignerMessagesTests
     [DataRow(typeof(DesignerChoice), """{"value":"1","label":"1 - Top"}""", "color: null")]
     [DataRow(typeof(DesignerProperty), """
         {"name":"Font","category":"c","description":"d","value":"v","display":"e","isDefault":true,"editor":"font","choices":[],"isReadOnly":true,"font":null}
-        """, "isInherited: false, pictureFiles: null")]
+        """, "isInherited: false, pictureFiles: null, items: null")]
     [DataRow(typeof(DesignerToolboxResult), """{"classes":[]}""", "designerVersion: 0")]
     [DataRow(typeof(DesignerAction), """
         {"kind":"set","moves":[],"className":null,"container":null,"page":null,"left":0,"top":0,"width":null,"height":null,"controls":[],
          "property":"Left","value":"1","font":null}
-        """, "slot: null, toFront: false, direction: \"unknown\", arrangement: \"unknown\", elements: null")]
+        """, "slot: null, toFront: false, items: null, direction: \"unknown\", arrangement: \"unknown\", elements: null")]
     [DataRow(typeof(DesignerHandlerResult), """{"uri":"file:///c:/w/A.rdform","position":{"line":3,"character":4},"edit":null,"problem":null}""", "version: null")]
     public void AMessageOfVersion3_IsReadAndWrittenAsItWas_WithMembersThatSayNothing(Type type, string json, string added)
     {
