@@ -30,9 +30,10 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// (<see cref="RDCoreProject.Make"/>), and the <c>build</c> section's <c>ConsoleApplication</c> output type
     /// (<see cref="ProjectOutputType.ConsoleApplication"/>). The format 1.3 adds the references to other projects of the workspace
     /// (<see cref="RDCoreReference.IsProject"/>). The format 1.4 reads a reference written as its name alone, for a project file written by hand; the platform
-    /// writes every reference as an object, so a project file it saves is read by every platform of the format 1.
+    /// writes every reference as an object, so a project file it saves is read by every platform of the format 1. The format
+    /// 1.5 adds the unit of <c>VB.Screen</c> (<see cref="RDCoreProject.ScreenUnit"/>).
     /// </remarks>
-    public const string SchemaVersion = "1.4";
+    public const string SchemaVersion = "1.5";
 
     /// <summary>
     /// Where the text of a project file writes the project's name (<see cref="RDCoreProject.Name"/>): the value of the <c>Name</c> member of its
@@ -418,6 +419,12 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// <param name="make">The program's title, version and version strings; <see langword="null"/> for no section.</param>
     public ProjectFile WithMake(ProjectMake? make) => this with { ProjectInfo = ProjectInfo with { Make = make }, IsDirty = true };
 
+    /// <summary>
+    /// The project file with the project's <see cref="RDCoreProject.ScreenUnit"/> set to <paramref name="unit"/>; it is dirty.
+    /// </summary>
+    /// <param name="unit">The unit of <c>VB.Screen</c>; <see langword="null"/> for a project file that says none.</param>
+    public ProjectFile WithScreenUnit(ProjectScreenUnit? unit) => this with { ProjectInfo = ProjectInfo with { ScreenUnit = unit }, IsDirty = true };
+
     /// <summary>The project file without <paramref name="reference"/>; it is dirty.</summary>
     /// <param name="reference">The reference to remove.</param>
     public ProjectFile WithoutReference(RDCoreReference reference) => this with { ProjectInfo = ProjectInfo.WithoutReference(reference), IsDirty = true };
@@ -539,6 +546,38 @@ public record class RDCoreProject
     [JsonConverter(typeof(ProjectMakeJsonConverter))]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProjectMake? Make { get; init; }
+
+    /// <summary>
+    /// The unit of <c>VB.Screen</c> the project file says, as <c>"ScreenUnit": "Pixels"</c>; <see langword="null"/> when it says none. It is a choice of a
+    /// Visual Basic 6 project that has RDForms forms, and <see cref="ScreenUnitIn"/> gives the unit of any project.
+    /// </summary>
+    /// <remarks>
+    /// It is read whatever its case. Anything else than the name of a unit reads as <see langword="null"/>, so that it never makes a project file unreadable,
+    /// and is not written back. It is written only when the project file says a unit. A platform of the format 1.4 reads it as a member it does not know, and
+    /// writes it back as it was read (<see cref="ProjectFile.SchemaVersion"/>).
+    /// </remarks>
+    [JsonConverter(typeof(ProjectScreenUnitJsonConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProjectScreenUnit? ScreenUnit { get; init; }
+
+    /// <summary>
+    /// The unit of <c>VB.Screen</c> when the project is run: pixels in any language but Visual Basic 6. In Visual Basic 6, twips for a project with no RDForms
+    /// form among its <see cref="Modules"/> (<see cref="ProjectModuleKinds.IsRDFormsModule"/>), and otherwise <see cref="ScreenUnit"/>, or twips when the
+    /// project file says none.
+    /// </summary>
+    /// <remarks>
+    /// A program has one unit, that of the project that is run: the code of the projects it references gets it too, whatever their own project files say.
+    /// </remarks>
+    /// <param name="language">The language of the project, which a client or a setting can name when the project file does not say it.</param>
+    /// <returns>The unit.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="language"/> is <see langword="null"/>.</exception>
+    public ProjectScreenUnit ScreenUnitIn(SupportedLanguage language)
+    {
+        ArgumentNullException.ThrowIfNull(language);
+        return language.Id != SupportedLanguages.VB6.Id ? ProjectScreenUnit.Pixels
+            : Modules.Any(module => ProjectModuleKinds.IsRDFormsModule(module.RelativeUri)) ? ScreenUnit ?? ProjectScreenUnit.Twips
+            : ProjectScreenUnit.Twips;
+    }
 
     /// <summary>
     /// The members of the project this model does not know, as they were read, which are written back (<see cref="ProjectFile.ExtensionData"/>).
@@ -1036,6 +1075,41 @@ internal sealed class ProjectFlagJsonConverter : JsonConverter<bool>
     }
 
     public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) => writer.WriteBooleanValue(value);
+}
+
+/// <summary>
+/// A unit of the lengths of <c>VB.Screen</c> (<see cref="RDCoreProject.ScreenUnit"/>).
+/// </summary>
+public enum ProjectScreenUnit
+{
+    /// <summary>
+    /// Twips, as in Visual Basic 6: 1440 to the inch.
+    /// </summary>
+    Twips,
+
+    /// <summary>
+    /// Pixels, as the lengths of an RDForms form are.
+    /// </summary>
+    Pixels,
+}
+
+// the name of a unit, whatever its case; anything else, such as "dips" or 1, is none, so that a project file written by hand always reads.
+internal sealed class ProjectScreenUnitJsonConverter : JsonConverter<ProjectScreenUnit?>
+{
+    public override bool HandleNull => true;
+
+    public override ProjectScreenUnit? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var named = reader.TokenType is JsonTokenType.String ? reader.GetString() : null;
+        reader.Skip();
+        return Names(ProjectScreenUnit.Twips) ? ProjectScreenUnit.Twips
+            : Names(ProjectScreenUnit.Pixels) ? ProjectScreenUnit.Pixels
+            : null;
+
+        bool Names(ProjectScreenUnit unit) => string.Equals(named, unit.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    public override void Write(Utf8JsonWriter writer, ProjectScreenUnit? value, JsonSerializerOptions options) => writer.WriteStringValue(value?.ToString());
 }
 
 /// <summary>
