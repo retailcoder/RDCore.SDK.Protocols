@@ -28,7 +28,8 @@ public sealed record class BuildResult
     public string? Folder { get; init; }
 
     /// <summary>
-    /// The path of the program that was built; <see langword="null"/> when none was.
+    /// The path of the program that was built, or, for <see cref="BuildReason.ProgramInUse"/>, of the one that is running; <see langword="null"/> for any
+    /// other reason.
     /// </summary>
     public string? Program { get; init; }
 
