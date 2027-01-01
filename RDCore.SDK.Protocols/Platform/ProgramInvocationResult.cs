@@ -95,6 +95,15 @@ public sealed record class ProgramInvocationResult
     public int ErrorLine { get; init; } = -1;
 
     /// <summary>
+    /// The address of the document that <see cref="ErrorLine"/> is a line of, as the program was composed from it; <see langword="null"/> when
+    /// <see cref="ErrorLine"/> is <c>-1</c>, when it is not known, and from a runtime that does not say it.
+    /// </summary>
+    /// <remarks>
+    /// It tells apart two modules of one name in two projects of the program. As <see cref="ErrorLine"/> is, it is for a log, and not for a response.
+    /// </remarks>
+    public Uri? ErrorDocumentUri { get; init; }
+
+    /// <summary>
     /// A procedure that completed and returned a value.
     /// </summary>
     /// <param name="value">The value, as JSON; <see langword="null"/> for <c>Empty</c>, <c>Null</c> and <c>Nothing</c>.</param>

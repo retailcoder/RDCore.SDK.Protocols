@@ -70,6 +70,12 @@ public record class SessionDebugBreakpointsParams
     /// <summary>The programmatic name of the module.</summary>
     public string ModuleName { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The address of the module's document, which says which module is meant when two projects of the workspace each have one of that name;
+    /// <see langword="null"/>, which a client that does not know the member sends by leaving it out, for the module found by its name alone.
+    /// </summary>
+    public Uri? DocumentUri { get; init; }
+
     /// <summary>The breakpoints, one per line of the source. None removes the module's breakpoints.</summary>
     public IReadOnlyList<SessionBreakpointLine> Breakpoints { get; init; } = [];
 }

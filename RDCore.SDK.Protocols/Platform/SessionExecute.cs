@@ -157,6 +157,16 @@ public record class ExecuteResult
     /// </summary>
     public string ErrorModule { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The address of the document that <see cref="ErrorLine"/> and <see cref="ErrorCharacter"/> are positions in, as the host addresses it;
+    /// <see langword="null"/> when <see cref="ErrorLine"/> is <c>-1</c>, when it is not known, and from a runtime that does not say it.
+    /// </summary>
+    /// <remarks>
+    /// Two projects of a workspace can each have a module of one name, which <see cref="ErrorModule"/> does not tell apart. A client that is not told the
+    /// document finds it by the module's name.
+    /// </remarks>
+    public Uri? ErrorDocumentUri { get; init; }
+
     /// <inheritdoc cref="ErrorLine"/>
     public int ErrorCharacter { get; init; } = -1;
 
@@ -265,4 +275,10 @@ public record class ExecuteStackFrame(string Procedure, int Line = -1, int Chara
     /// sent (<see cref="SessionExecuteParams.ModuleName"/>), or another module of the project. Empty when the activation carries no location.
     /// </summary>
     public string Module { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The address of the document that <see cref="Line"/> and <see cref="ReturnLines"/> are lines of, as <see cref="ExecuteResult.ErrorDocumentUri"/> is said;
+    /// <see langword="null"/> when the activation carries no location, and from a runtime that does not say it.
+    /// </summary>
+    public Uri? DocumentUri { get; init; }
 }
