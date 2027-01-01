@@ -83,7 +83,7 @@ public sealed record class ExecuteRefusal
     public string Module { get; init; } = string.Empty;
 
     /// <summary>
-    /// The address of the document that <see cref="Line"/> and <see cref="Character"/> are positions in, as <see cref="ExecuteResult.ErrorDocumentUri"/> is said;
+    /// The address of the document that <see cref="Line"/> and <see cref="Character"/> are positions in, as the host addresses it;
     /// <see langword="null"/> when the call carries no location, and from a runtime that does not say it.
     /// </summary>
     public Uri? DocumentUri { get; init; }

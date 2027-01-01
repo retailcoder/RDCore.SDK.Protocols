@@ -72,8 +72,12 @@ public record class SessionDebugBreakpointsParams
 
     /// <summary>
     /// The address of the module's document, which says which module is meant when two projects of the workspace each have one of that name;
-    /// <see langword="null"/>, which a client that does not know the member sends by leaving it out, for the module found by its name alone.
+    /// <see langword="null"/>, or left out, for the module found by its name alone.
     /// </summary>
+    /// <remarks>
+    /// A server that does not read the member finds the module by its name: of two requests for modules of one name, the later one replaces the breakpoints
+    /// of the earlier one.
+    /// </remarks>
     public Uri? DocumentUri { get; init; }
 
     /// <summary>The breakpoints, one per line of the source. None removes the module's breakpoints.</summary>

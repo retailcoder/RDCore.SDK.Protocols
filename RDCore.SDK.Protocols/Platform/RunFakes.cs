@@ -220,7 +220,7 @@ public sealed record class FakeInvocationRecord(
     bool Answered)
 {
     /// <summary>
-    /// The address of the document that <see cref="Line"/> and <see cref="Character"/> are positions in, as <see cref="ExecuteResult.ErrorDocumentUri"/> is said;
+    /// The address of the document that <see cref="Line"/> and <see cref="Character"/> are positions in, as the host addresses it;
     /// <see langword="null"/> when the call has no location, and from a runtime that does not say it.
     /// </summary>
     public Uri? DocumentUri { get; init; }

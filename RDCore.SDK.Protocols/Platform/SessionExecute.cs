@@ -277,7 +277,7 @@ public record class ExecuteStackFrame(string Procedure, int Line = -1, int Chara
     public string Module { get; init; } = string.Empty;
 
     /// <summary>
-    /// The address of the document that <see cref="Line"/> and <see cref="ReturnLines"/> are lines of, as <see cref="ExecuteResult.ErrorDocumentUri"/> is said;
+    /// The address of the document that <see cref="Line"/> and <see cref="ReturnLines"/> are lines of, as the host addresses it;
     /// <see langword="null"/> when the activation carries no location, and from a runtime that does not say it.
     /// </summary>
     public Uri? DocumentUri { get; init; }
