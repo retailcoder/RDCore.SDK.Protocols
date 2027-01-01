@@ -212,9 +212,9 @@ public sealed class RDCorePlatformClient(IRDCorePlatformChannel channel)
 
     /// <summary>
     /// Asks for the controls that can be added to a form (<see cref="RDCorePlatformProtocol.DesignerToolbox"/>), the panels among them for a client of a
-    /// version that shows them, and the classes of the form's own project.
+    /// version that shows them.
     /// </summary>
-    /// <param name="request">The form, and the version of the designer the client was made for.</param>
+    /// <param name="request">The version of the designer the client was made for.</param>
     /// <param name="token">Cancels the request.</param>
     /// <returns>The toolbox: each class of control.</returns>
     public Task<DesignerToolboxResult> DesignerToolboxAsync(DesignerToolboxParams request, CancellationToken token)

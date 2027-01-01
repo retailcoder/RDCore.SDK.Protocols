@@ -156,9 +156,8 @@ public sealed class DesignerMessagesTests
     }
 
     [TestMethod]
-    public void AToolboxRequest_SaysItsFormAndTheVersionOfItsClient() => AssertJson(
-        new DesignerToolboxParams { Uri = new Uri("file:///c:/w/Form1.xaml"), DesignerVersion = DesignerServerCapability.Layout },
-        """{"uri":"file:///c:/w/Form1.xaml","designerVersion":5}""");
+    public void AToolboxRequest_SaysTheVersionOfItsClient() => AssertJson(
+        new DesignerToolboxParams { DesignerVersion = DesignerServerCapability.Layout }, """{"designerVersion":5}""");
 
     [TestMethod]
     [DataRow(DesignerArrangement.Unknown, "unknown")]
@@ -534,7 +533,7 @@ public sealed class DesignerMessagesTests
     [DataRow(typeof(DesignerPropertiesParams), """{"uri":"file:///c:/w/A.xaml","text":"<Form/>","controls":[]}""", "designerVersion: 0, isDark: false")]
     [DataRow(typeof(DesignerShowParams), """{"uri":"file:///c:/w/A.xaml","text":"<Form/>","scale":1.5,"pages":[]}""", "isDark: false, designerVersion: 0")]
     [DataRow(typeof(DesignerControlName), """{"name":"Tabs","index":2}""", "panel: null")]
-    [DataRow(typeof(DesignerToolboxParams), "{}", "uri: null, designerVersion: 0")]
+    [DataRow(typeof(DesignerToolboxParams), "{}", "designerVersion: 0")]
     [DataRow(typeof(DesignerControl), """
         {"control":null,"className":"Frame","parent":null,"page":1,"bounds":{"left":1,"top":2,"width":3,"height":4},"inside":{"left":1,"top":2},"range":null,
          "isShown":true,"isContainer":true,"canMove":true,"canResize":true,"pages":["A"],"selectedPage":0,"standIn":"why","tabIndex":3,"isTabStop":true}
